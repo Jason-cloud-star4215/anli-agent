@@ -7,7 +7,7 @@
 
 「案理」是一个法律维权决策智能体：用户描述民事纠纷并选择身份，系统完成案情理解、法条与类案检索、双方对抗、质证复核（原「红队挑刺」）与多轮修订，最终交付诉求可行性评估与行动方案。
 
-本项目参加杭州智能体大赛「AI+超级智能体赛道」。
+本项目开源协议为 MIT，核心代码严格遵守零第三方运行时依赖（仅依赖 Python ≥ 3.11 标准库）。
 
 ## 2. 开工前必读
 
@@ -41,7 +41,7 @@ anli-agent/
 │   ├── web.py                 HTTP + SSE + 导出路由 + 视图组装
 │   ├── cli.py                 命令行 demo / ask
 │   ├── state.py               状态机 + Budget + Checkpoint
-│   ├── events.py              18 类结构化事件 + EventBus
+│   ├── events.py              19 类结构化事件 + EventBus
 │   ├── models.py              数据模型
 │   ├── intake.py              个案信息抽取（规则版）
 │   ├── llm_intake.py          大模型案情抽取
@@ -56,7 +56,7 @@ anli-agent/
 │   ├── documents.py           按身份出具文书：起诉状／答辩状／裁判推演路由
 │   ├── published_cases.py     官方发布案例参照层（省高院/最高法发布稿，金额只作旁证）
 │   ├── cost.py                成本行（没有单价就不猜价格）
-│   ├── exporter.py            报告导出（Markdown）
+│   ├── exporter.py            报告导出（Markdown / CSV，配合 docx_export.py 输出 Word）
 │   ├── real_cases.py          实证类案库（仅 human_verified 进流程）
 │   ├── materials.py           上传材料正文解析（按后缀分派，读不到就如实标注）
 │   ├── material_text.py       材料与判决书共用的文本抽取规则
@@ -71,7 +71,8 @@ anli-agent/
 │   ├── scenarios.py           演示案例
 │   └── paths.py               资源路径（兼容源码 / 打包）
 ├── web/                       前端（index.src.html 为源码，index.html 为构建产物）
-├── data/                      laws.seed / cases.seed / cases.official / real_cases / standards
+├── docs/                      独立离线交互式架构沙盒（GitHub Pages 入口 docs/index.html）
+├── data/                      laws.seed / cases.seed / cases.official / cases.published / real_cases / standards
 ├── tools/                     构建、抓取、打包、自测、判决书提取
 ├── tests/                     50 个测试文件
 └── dist/                      打包产物（不含密钥与运行数据）

@@ -1,10 +1,10 @@
-# 案理 · 法律维权决策智能体（暂定名）
+# 案理 · 法律维权决策智能体
 
 ## 文档状态
 
 Status: Active
-Owner: 郑邦合（另一位成员待补）
-Last Updated: 2026-09-14
+Owner: Anli-Agent Maintainers
+Last Updated: 2026-12-06
 
 > 本文档只回答「要什么」，不规定用什么框架、什么数据库、什么模型。技术实现见 BACKEND_STRUCTURE.md。
 > 定位：民用纠纷的学习、参考与决策辅助工具，不构成法律意见，不替代律师。

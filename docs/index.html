@@ -1,0 +1,3588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>案理 (anli-agent) · 交互式六层架构沙盒与可靠性验证台</title>
+<style>
+:root {
+  --bg-root: #070b14;
+  --bg-surface: #0d1424;
+  --bg-card: #111b2e;
+  --bg-card-hover: #16233b;
+  --bg-input: #0a101d;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(56, 189, 248, 0.38);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --cyan: #38bdf8;
+  --cyan-dim: rgba(56, 189, 248, 0.14);
+  --emerald: #10b981;
+  --emerald-dim: rgba(16, 185, 129, 0.14);
+  --amber: #f59e0b;
+  --amber-dim: rgba(245, 158, 11, 0.15);
+  --rose: #f43f5e;
+  --rose-dim: rgba(244, 63, 94, 0.16);
+  --violet: #a78bfa;
+  --violet-dim: rgba(167, 139, 250, 0.15);
+  --blue: #60a5fa;
+  --font-sans: "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", "Consolas", monospace;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; scroll-behavior: smooth; }
+body {
+  font-family: var(--font-sans);
+  background:
+    radial-gradient(ellipse 90% 50% at 15% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 85% -10%, rgba(16, 185, 129, 0.09), transparent 60%),
+    var(--bg-root);
+  color: var(--text-primary);
+  line-height: 1.55;
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Top Navigation Bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  background: rgba(7, 11, 20, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #0ea5e9, #10b981);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 15px;
+  color: #03131d;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+  flex-shrink: 0;
+}
+.brand-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.brand-title h1 {
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.brand-tag {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--cyan);
+  background: var(--cyan-dim);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  padding: 2px 7px;
+  border-radius: 99px;
+}
+.brand-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.topbar-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.metric-chip {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid var(--border-subtle);
+  padding: 3px 9px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.metric-chip strong { color: var(--text-primary); font-family: var(--font-mono); }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.dot-emerald { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+.dot-cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.dot-amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.dot-rose { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.nav-link {
+  text-decoration: none;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  transition: all 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.nav-link:hover {
+  border-color: var(--cyan);
+  background: rgba(56, 189, 248, 0.12);
+  color: #fff;
+}
+.nav-link.primary {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(16, 185, 129, 0.22));
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+/* Main Container */
+.container {
+  max-width: 1580px;
+  margin: 0 auto;
+  padding: 16px 20px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Control Deck */
+.deck {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.deck-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.deck-row.scenarios-row {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+.scenario-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+@media (max-width: 1220px) {
+  .scenario-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .scenario-pills {
+    grid-template-columns: 1fr;
+  }
+}
+.scenario-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.81rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+.scenario-btn:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+  border-color: rgba(148, 163, 184, 0.4);
+}
+.scenario-btn.active {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: var(--cyan);
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+}
+.scenario-btn .tag-mini {
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.tag-amber { background: var(--amber-dim); color: var(--amber); }
+.tag-emerald { background: var(--emerald-dim); color: var(--emerald); }
+.tag-rose { background: var(--rose-dim); color: var(--rose); }
+.tag-violet { background: var(--violet-dim); color: var(--violet); }
+.tag-cyan { background: var(--cyan-dim); color: var(--cyan); }
+
+.playback-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--cyan);
+  background: var(--bg-card-hover);
+}
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn-play {
+  background: linear-gradient(135deg, #0284c7, #059669);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.28);
+}
+.btn-play:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.btn-danger {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #fda4af;
+}
+.btn-danger.active {
+  background: #e11d48;
+  border-color: #fb7185;
+  color: #fff;
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.45);
+}
+.select-mini {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  padding: 6px 9px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.select-mini:focus { outline: none; border-color: var(--cyan); }
+
+/* Input + Evidence Grid */
+.input-grid {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 12px;
+}
+.input-box-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.label-row strong { color: var(--text-primary); }
+textarea.dispute-input {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  padding: 9px 12px;
+  line-height: 1.55;
+  transition: border-color 0.15s;
+}
+textarea.dispute-input:focus {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+}
+.evidence-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.evidence-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ev-chip {
+  font-size: 0.76rem;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ev-chip.held {
+  background: var(--emerald-dim);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #a7f3d0;
+}
+.ev-chip:hover { border-color: var(--cyan); color: #fff; }
+
+/* Red-Team Sabotage Strip */
+.sabotage-strip {
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.10), rgba(17, 27, 46, 0.9) 55%);
+  border: 1px solid rgba(244, 63, 94, 0.28);
+  border-radius: var(--radius-md);
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sabotage-strip.armed {
+  border-color: rgba(244, 63, 94, 0.72);
+  box-shadow: 0 0 22px rgba(244, 63, 94, 0.18);
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.20), rgba(30, 15, 28, 0.92) 60%);
+}
+.sabotage-faults {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.fault-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 0.77rem;
+  font-weight: 600;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.fault-toggle input { accent-color: var(--rose); cursor: pointer; }
+.fault-toggle.checked {
+  background: rgba(244, 63, 94, 0.18);
+  border-color: rgba(244, 63, 94, 0.65);
+  color: #fecdd3;
+}
+
+/* Telemetry Ribbon & State Machine */
+.telemetry-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+}
+.state-chain {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.st-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  background: var(--bg-input);
+  transition: all 0.2s;
+}
+.st-pill.done {
+  color: var(--emerald);
+  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.1);
+}
+.st-pill.active {
+  color: #fff;
+  background: rgba(56, 189, 248, 0.22);
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+.st-pill.branch-warn {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.22);
+  border-color: var(--amber);
+}
+.st-pill.branch-stop {
+  color: #fecdd3;
+  background: rgba(244, 63, 94, 0.24);
+  border-color: var(--rose);
+}
+.st-arrow { color: var(--text-muted); font-size: 0.72rem; }
+.budget-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+.budget-item strong { font-family: var(--font-mono); color: var(--text-primary); }
+
+/* Architecture Canvas Section */
+.arch-section {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-card);
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.section-title h2 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.section-hint {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-line { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+
+.svg-stage-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(circle at 25% 55%, rgba(56, 189, 248, 0.06), transparent 45%),
+    radial-gradient(circle at 75% 55%, rgba(16, 185, 129, 0.07), transparent 45%),
+    linear-gradient(180deg, #080d18 0%, #0b1222 100%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  position: relative;
+}
+svg.arch-svg {
+  width: 100%;
+  min-width: 920px;
+  height: auto;
+  display: block;
+}
+.svg-node {
+  cursor: pointer;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+.svg-node:hover .node-rect {
+  stroke-width: 2.2;
+  filter: brightness(1.18);
+}
+.svg-node.active .node-rect {
+  stroke: #38bdf8 !important;
+  stroke-width: 2.6;
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.45));
+}
+.svg-node.active-money .node-rect {
+  stroke: #10b981 !important;
+  stroke-width: 2.6;
+  filter: drop-shadow(0 0 14px rgba(16, 185, 129, 0.55));
+}
+.svg-node.active-alert .node-rect {
+  stroke: #f43f5e !important;
+  stroke-width: 2.8;
+  filter: drop-shadow(0 0 16px rgba(244, 63, 94, 0.65));
+}
+.conduit {
+  fill: none;
+  stroke-width: 2.4;
+  opacity: 0.34;
+  transition: opacity 0.25s, stroke-width 0.25s;
+}
+.conduit.lit {
+  opacity: 0.95;
+  stroke-width: 3.1;
+  stroke-dasharray: 8 6;
+  animation: flowDash 0.85s linear infinite;
+}
+.conduit.lit-alert {
+  stroke: #f43f5e !important;
+  opacity: 1;
+  stroke-width: 3.4;
+  stroke-dasharray: 6 5;
+  animation: flowDash 0.5s linear infinite;
+}
+@keyframes flowDash {
+  to { stroke-dashoffset: -28; }
+}
+.step-caption-bar {
+  margin-top: 10px;
+  padding: 9px 13px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--cyan);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.step-caption-text {
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+.step-caption-meta {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--cyan);
+  white-space: nowrap;
+}
+
+/* Inspector Layout Switcher & 4 Panels */
+.inspector-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tab-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tab-pill {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.tab-pill.active {
+  background: var(--cyan-dim);
+  border-color: var(--cyan);
+  color: #fff;
+}
+
+.panels-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.panels-grid.single-focus {
+  grid-template-columns: 1fr;
+}
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 15px 16px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.panel.hidden { display: none; }
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 10px;
+}
+.panel-head h3 {
+  font-size: 0.96rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-sub {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+.badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.badge-pass { background: var(--emerald-dim); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.45); }
+.badge-warn { background: var(--amber-dim); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); }
+.badge-fail { background: var(--rose-dim); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.55); }
+.badge-info { background: var(--cyan-dim); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+.badge-idle { background: rgba(100, 116, 139, 0.16); color: var(--text-secondary); border: 1px solid var(--border-subtle); }
+
+/* Panel A: PII X-Ray */
+.pii-layers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pii-layer-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 0.75rem;
+}
+.pii-layer-card.active { border-color: var(--emerald); background: rgba(16, 185, 129, 0.08); }
+.pii-layer-card.breached { border-color: var(--rose); background: rgba(244, 63, 94, 0.12); }
+.pii-layer-title { font-weight: 700; color: var(--text-primary); margin-bottom: 3px; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.pii-diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pii-pane {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  word-break: break-all;
+}
+.pii-pane-head {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.hl-id { background: rgba(244, 63, 94, 0.25); color: #fda4af; border-bottom: 1px solid #f43f5e; padding: 0 3px; border-radius: 3px; font-family: var(--font-mono); }
+.hl-phone { background: rgba(245, 158, 11, 0.25); color: #fde68a; border-bottom: 1px solid #f59e0b; padding: 0 3px; border-radius: 3px; font-family: var(--font-mono); }
+.hl-bank { background: rgba(167, 139, 250, 0.25); color: #ddd6fe; border-bottom: 1px solid #a78bfa; padding: 0 3px; border-radius: 3px; font-family: var(--font-mono); }
+.hl-email { background: rgba(56, 189, 248, 0.25); color: #bae6fd; border-bottom: 1px solid #38bdf8; padding: 0 3px; border-radius: 3px; font-family: var(--font-mono); }
+.hl-addr { background: rgba(16, 185, 129, 0.25); color: #a7f3d0; border-bottom: 1px solid #10b981; padding: 0 3px; border-radius: 3px; }
+.hl-label { background: rgba(236, 72, 153, 0.25); color: #fbcfe8; border-bottom: 1px solid #ec4899; padding: 0 3px; border-radius: 3px; font-family: var(--font-mono); }
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.77rem;
+}
+.data-table th {
+  text-align: left;
+  color: var(--text-secondary);
+  font-weight: 600;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(15, 23, 42, 0.65);
+}
+.data-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  vertical-align: top;
+}
+.table-scroll {
+  max-height: 210px;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+/* Panel B: Deterministic Money Engine */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+}
+.kpi-label { font-size: 0.72rem; color: var(--text-secondary); }
+.kpi-val {
+  font-family: var(--font-mono);
+  font-size: 1.08rem;
+  font-weight: 700;
+  margin-top: 2px;
+  color: var(--text-primary);
+}
+.kpi-sub { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+
+.calc-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.77rem;
+}
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-secondary);
+}
+.slider-head strong { color: var(--emerald); font-family: var(--font-mono); }
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--emerald);
+  cursor: pointer;
+}
+.formula-box {
+  background: #060a12;
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: #a7f3d0;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.drift-alert {
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  font-size: 0.78rem;
+  color: #fecdd3;
+  display: none;
+}
+.drift-alert.show { display: block; }
+.drift-alert code {
+  font-family: var(--font-mono);
+  background: rgba(7, 11, 20, 0.72);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #fde68a;
+}
+.amt-input {
+  width: 86px;
+  background: var(--bg-input);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-radius: 5px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  padding: 2px 6px;
+  text-align: right;
+}
+.amt-input:focus { outline: none; border-color: var(--emerald); }
+#signalPacket, #signalPacketMoney {
+  transition: cx 0.45s cubic-bezier(0.22, 1, 0.36, 1), cy 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+
+/* Panel C: Four Gates + Runtime Guards */
+.gates-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.gate-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: all 0.2s;
+}
+.gate-card.pass { border-color: rgba(16, 185, 129, 0.45); }
+.gate-card.intercept {
+  border-color: rgba(244, 63, 94, 0.78);
+  background: rgba(244, 63, 94, 0.10);
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.18);
+}
+.gate-card.repaired {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: rgba(245, 158, 11, 0.09);
+}
+.gate-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.gate-name { font-size: 0.83rem; font-weight: 700; }
+.gate-file { font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-muted); }
+.gate-desc { font-size: 0.76rem; color: var(--text-secondary); line-height: 1.48; }
+.gate-rule {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  color: var(--cyan);
+  background: rgba(7, 11, 20, 0.7);
+  padding: 4px 7px;
+  border-radius: 4px;
+}
+.guards-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.audit-log {
+  background: #060a12;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  max-height: 145px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.log-line { display: flex; gap: 7px; align-items: flex-start; line-height: 1.45; }
+.log-tag { padding: 1px 5px; border-radius: 3px; font-weight: 700; font-size: 0.68rem; flex-shrink: 0; }
+
+/* Panel D: 19 SSE Events Monitor */
+.sse-matrix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.sse-pill {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s;
+}
+.sse-pill.seen {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+.sse-pill.seen-alert {
+  color: #fecdd3;
+  background: rgba(244, 63, 94, 0.18);
+  border-color: rgba(244, 63, 94, 0.6);
+}
+.sse-pill.selected {
+  box-shadow: 0 0 0 2px var(--cyan);
+}
+.sse-count {
+  background: rgba(15, 23, 42, 0.9);
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 0.66rem;
+  color: var(--cyan);
+}
+.sse-filters {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.filter-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 0.73rem;
+  cursor: pointer;
+  font-family: inherit;
+}
+.filter-btn.active {
+  background: var(--cyan-dim);
+  border-color: var(--cyan);
+  color: #fff;
+}
+.sse-split {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+}
+.sse-stream {
+  background: #060a12;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  height: 245px;
+  overflow-y: auto;
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sse-row {
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(17, 27, 46, 0.65);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: all 0.12s;
+}
+.sse-row:hover { border-color: rgba(56, 189, 248, 0.45); background: rgba(30, 41, 59, 0.85); }
+.sse-row.active { border-color: var(--cyan); background: rgba(56, 189, 248, 0.15); }
+.sse-row-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sse-seq { color: var(--text-muted); font-size: 0.68rem; }
+.sse-ev { font-weight: 700; color: var(--cyan); white-space: nowrap; }
+.sse-ev.warn { color: var(--amber); }
+.sse-ev.err { color: var(--rose); }
+.sse-ev.ok { color: var(--emerald); }
+.sse-preview {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+}
+.sse-inspector {
+  background: #060a12;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  height: 245px;
+  overflow-y: auto;
+  padding: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: #cbd5e1;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Source Code Evidence Drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 6, 14, 0.68);
+  backdrop-filter: blur(4px);
+  z-index: 120;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(560px, 95vw);
+  height: 100vh;
+  background: #0c1322;
+  border-left: 1px solid var(--border-strong);
+  box-shadow: -16px 0 48px rgba(0, 0, 0, 0.65);
+  z-index: 130;
+  transform: translateX(102%);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+}
+.drawer.open { transform: translateX(0); }
+.drawer-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(15, 23, 42, 0.9);
+}
+.drawer-body {
+  padding: 18px 20px 30px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.drawer-block {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+.drawer-block h4 {
+  font-size: 0.82rem;
+  color: var(--cyan);
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.file-chip {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  padding: 2px 8px;
+  border-radius: 5px;
+  margin: 0 5px 5px 0;
+}
+.code-snippet {
+  background: #050810;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: #e2e8f0;
+  overflow-x: auto;
+  line-height: 1.55;
+  white-space: pre;
+}
+.qa-item {
+  border-left: 2px solid var(--violet);
+  padding-left: 10px;
+  margin-bottom: 9px;
+}
+.qa-item:last-child { margin-bottom: 0; }
+.qa-q { font-weight: 700; font-size: 0.82rem; color: #ddd6fe; margin-bottom: 3px; }
+.qa-a { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.55; }
+
+/* Footer */
+.footer-note {
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Responsive */
+@media (max-width: 1180px) {
+  .panels-grid { grid-template-columns: 1fr; }
+  .input-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 780px) {
+  .pii-layers, .pii-diff-grid, .kpi-strip, .calc-controls, .gates-grid, .guards-row, .sse-split {
+    grid-template-columns: 1fr;
+  }
+  .topbar { padding: 10px 12px; }
+  .container { padding: 12px 12px 32px; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo">案</div>
+    <div>
+      <div class="brand-title">
+        <h1>案理 <span class="mono" style="color:var(--cyan);font-size:0.95rem;">anli-agent</span> 交互式架构沙盒</h1>
+        <span class="brand-tag">大模型提议 · 确定性代码裁决</span>
+      </div>
+      <div class="brand-sub">纯前端离线架构模拟（无需 API Key）· 逻辑对齐 <span class="mono">anli/</span> 源码 · 六层单向依赖 · 钱不进大模型 · 四道闸门 · 19 类 SSE</div>
+    </div>
+  </div>
+  <div class="topbar-metrics">
+    <span class="metric-chip"><span class="dot dot-emerald"></span>运行时依赖 <strong>0</strong> (Python Stdlib)</span>
+    <span class="metric-chip"><span class="dot dot-cyan"></span>核心模块 <strong>36</strong> · 单测 <strong>473</strong> Passed</span>
+    <span class="metric-chip"><span class="dot dot-amber"></span>核验法条 <strong>20/23</strong> · 官方案例 <strong>95+79</strong></span>
+  </div>
+  <nav class="nav-links">
+    <a class="nav-link" href="https://github.com/Jason-cloud-star4215/anli-agent" target="_blank" rel="noopener noreferrer">← GitHub 仓库</a>
+    <a class="nav-link primary" href="https://github.com/Jason-cloud-star4215/anli-agent#readme" target="_blank" rel="noopener noreferrer">📖 阅读 README</a>
+  </nav>
+</header>
+
+<main class="container">
+  <!-- Scenario & Playback Command Deck -->
+  <section class="deck" aria-label="场景控制与红队注入台">
+    <div class="deck-row scenarios-row">
+      <div class="scenario-pills" id="scenarioPills"></div>
+    </div>
+    <div class="deck-row">
+      <div class="playback-bar" style="width:100%;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <select id="roleSelect" class="select-mini" title="切换分析身份">
+            <option value="claimant">身份：主张方（原告）</option>
+            <option value="defendant">身份：抗辩方（被告）</option>
+            <option value="judge">身份：法官视角（中立）</option>
+          </select>
+          <select id="regionSelect" class="select-mini" title="适用省份（决定类案地域口径与法定标准表）">
+            <option value="浙江省">地域：浙江省（10条标准已内置）</option>
+            <option value="江苏省">地域：江苏省（严格不跨省兜底，退回公式）</option>
+            <option value="福建省">地域：福建省（严格不跨省兜底，退回公式）</option>
+          </select>
+          <select id="speedSelect" class="select-mini" title="推演倍速">
+            <option value="0.5">0.5x 细讲</option>
+            <option value="1" selected>1.0x 标准</option>
+            <option value="2">2.0x 快速</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-play" id="btnPlay">▶ 运行全链路</button>
+          <button class="btn" id="btnPause" disabled>⏸ 暂停</button>
+          <button class="btn" id="btnStep">⏭ 单步</button>
+          <button class="btn" id="btnReset">↺ 重置</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-grid">
+      <div class="input-box-wrap">
+        <div class="label-row">
+          <span><strong>实时案情输入（可自由编辑 · 自动解析金额 / 案由 / 责任方向 / 6 类 PII）</strong></span>
+          <span style="display:flex;gap:6px;">
+            <button class="btn" id="btnInjectPii" style="padding:2px 8px;font-size:0.74rem;">+ 插入合成 PII 测试</button>
+            <button class="btn" id="btnFullEvidence" style="padding:2px 8px;font-size:0.74rem;">✓ 一键补齐当前案由证据</button>
+          </span>
+        </div>
+        <textarea id="disputeInput" class="dispute-input" spellcheck="false"></textarea>
+      </div>
+      <div class="evidence-box">
+        <div class="label-row">
+          <span><strong>已持有 / 上传证据材料</strong>（点击切换，实时触发 Gate 2 证据闸门）</span>
+          <span class="mono" id="evSummaryBadge" style="color:var(--emerald);"></span>
+        </div>
+        <div class="evidence-chips" id="evidenceChips"></div>
+      </div>
+    </div>
+
+    <div class="sabotage-strip" id="sabotageStrip">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="btn btn-danger" id="btnSabotageMaster">🔴 红队破坏模式：关</button>
+        <span style="font-size:0.77rem;color:var(--text-secondary);">模拟大模型幻觉 / 算术篡改 / PII 泄漏 / 越权调用，验证确定性防线拦截</span>
+      </div>
+      <div class="sabotage-faults" id="sabotageFaults">
+        <label class="fault-toggle" data-fault="fake_law"><input type="checkbox" id="chkFakeLaw"> ⚡ 注入捏造法条</label>
+        <label class="fault-toggle" data-fault="tamper_money"><input type="checkbox" id="chkTamperMoney"> 💰 注入篡改金额</label>
+        <label class="fault-toggle" data-fault="pii_leak"><input type="checkbox" id="chkPiiLeak"> 🔓 注入未脱敏 PII 泄漏</label>
+        <label class="fault-toggle" data-fault="overstep"><input type="checkbox" id="chkOverstep"> 🚫 注入越界承诺 / 越权工具</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live TaskState Machine & Budget Telemetry -->
+  <section class="telemetry-ribbon" aria-label="任务状态机与硬预算监控">
+    <div class="state-chain" id="stateChain"></div>
+    <div class="budget-bar">
+      <span class="budget-item">Turns: <strong id="statTurns">0</strong>/20</span>
+      <span class="budget-item">Critic Rounds: <strong id="statRounds">0</strong>/2</span>
+      <span class="budget-item">Tool Calls: <strong id="statTools">0</strong>/40</span>
+      <span class="budget-item">LLM: <strong id="statLlm" style="color:var(--cyan);">待命</strong></span>
+      <span class="budget-item">Step: <strong id="statStep">0/0</strong></span>
+    </div>
+  </section>
+
+  <!-- Interactive 6-Layer Animated Architecture Canvas -->
+  <section class="arch-section" aria-label="交互式六层架构数据流画布">
+    <div class="section-header">
+      <div class="section-title">
+        <h2>六层单向依赖架构 &amp; 「钱不进大模型」双轨分流画布</h2>
+        <span class="badge badge-info">点击任意层级 / 模块打开源码证据抽屉</span>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-line" style="background:var(--cyan);"></span>脱敏文本流 → LLM 提议轨</span>
+        <span class="legend-item"><span class="legend-line" style="background:var(--emerald);"></span>金额/证据参数 → 确定性规则轨（钱不进模型）</span>
+        <span class="legend-item"><span class="legend-line" style="background:var(--violet);"></span>白名单规划 / 多轮对抗</span>
+        <span class="legend-item"><span class="legend-line" style="background:var(--rose);"></span>闸门拦截 / 红队阻断</span>
+      </div>
+    </div>
+
+    <div class="svg-stage-wrap">
+      <svg class="arch-svg" id="archSvg" viewBox="0 0 1240 650" role="img" aria-label="案理 anli-agent 六层架构交互图">
+        <defs>
+          <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+          </marker>
+          <marker id="arrEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+          </marker>
+          <marker id="arrViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+          </marker>
+          <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+          </marker>
+          <linearGradient id="gradL1" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#111d33"/><stop offset="100%" stop-color="#0e2238"/>
+          </linearGradient>
+          <linearGradient id="gradMoney" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#072821"/><stop offset="100%" stop-color="#0b1d26"/>
+          </linearGradient>
+          <linearGradient id="gradLlm" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#161838"/><stop offset="100%" stop-color="#0f1e36"/>
+          </linearGradient>
+          <filter id="glowPacket">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- Layer Side Rails -->
+        <g font-family="var(--font-mono)" font-size="11" fill="#64748b" font-weight="700">
+          <text x="16" y="45">L1 接入层</text>
+          <text x="16" y="130">L2 任务层</text>
+          <text x="16" y="218">L3 编排层</text>
+          <text x="16" y="346">L4 执行层</text>
+          <text x="16" y="362" fill="#38bdf8" font-size="10">双轨分流区</text>
+          <text x="16" y="478">L5 裁决闸门</text>
+          <text x="16" y="592">L6 数据层</text>
+        </g>
+
+        <!-- Dual-Track Zone Enclosures -->
+        <rect x="98" y="268" width="528" height="154" rx="12" fill="rgba(56,189,248,0.04)" stroke="rgba(56,189,248,0.28)" stroke-dasharray="6 4"/>
+        <text x="114" y="287" fill="#38bdf8" font-size="11.5" font-weight="700">TRACK A · 大模型提议轨（仅接收脱敏叙事 · 严禁算钱）</text>
+
+        <rect x="646" y="268" width="574" height="154" rx="12" fill="rgba(16,185,129,0.05)" stroke="rgba(16,185,129,0.36)"/>
+        <text x="662" y="287" fill="#10b981" font-size="11.5" font-weight="700">TRACK B · 「钱不进大模型」确定性规则轨（0% 算术漂移）</text>
+
+        <!-- Dataflow Conduits -->
+        <path id="c_l1_l2" class="conduit" stroke="#38bdf8" d="M 410 72 L 410 96" marker-end="url(#arrCyan)"/>
+        <path id="c_l2_l3" class="conduit" stroke="#38bdf8" d="M 410 162 L 410 184" marker-end="url(#arrCyan)"/>
+        <path id="c_l2_money" class="conduit" stroke="#10b981" d="M 920 162 L 920 296" marker-end="url(#arrEmerald)"/>
+        <path id="c_l3_llm" class="conduit" stroke="#38bdf8" d="M 355 248 L 355 296" marker-end="url(#arrCyan)"/>
+        <path id="c_l3_money" class="conduit" stroke="#10b981" d="M 615 224 C 710 224, 740 250, 740 296" marker-end="url(#arrEmerald)"/>
+        <path id="c_l3_scope" class="conduit" stroke="#f59e0b" d="M 615 212 L 1060 212 L 1060 442" marker-end="url(#arrAmber)"/>
+        <path id="c_llm_gate" class="conduit" stroke="#a78bfa" d="M 360 408 L 360 442" marker-end="url(#arrViolet)"/>
+        <path id="c_money_gate" class="conduit" stroke="#10b981" d="M 920 408 L 920 442" marker-end="url(#arrEmerald)"/>
+        <path id="c_gate_data" class="conduit" stroke="#38bdf8" d="M 410 518 L 410 548" marker-end="url(#arrCyan)"/>
+        <path id="c_money_data" class="conduit" stroke="#10b981" d="M 880 518 L 880 548" marker-end="url(#arrEmerald)"/>
+        <path id="c_sse_up" class="conduit" stroke="#a78bfa" d="M 1190 480 L 1222 480 L 1222 44 L 1165 44" marker-end="url(#arrViolet)"/>
+
+        <!-- Split Badge -->
+        <g transform="translate(565, 248)">
+          <rect x="0" y="0" width="136" height="22" rx="11" fill="#091a19" stroke="#10b981" stroke-width="1.4"/>
+          <text x="68" y="14.5" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-weight="700">⚡ 钱不进大模型分流</text>
+        </g>
+
+        <!-- L1 Node -->
+        <g class="svg-node" data-node="L1" id="node_L1">
+          <rect class="node-rect" x="98" y="14" width="1064" height="58" rx="10" fill="url(#gradL1)" stroke="rgba(56,189,248,0.38)" stroke-width="1.3"/>
+          <text x="118" y="37" fill="#f8fafc" font-size="13.5" font-weight="700">L1 接入层 · Channel Adapter（本地 127.0.0.1:8765 · REST + SSE · 多格式导出）</text>
+          <text x="118" y="56" fill="#94a3b8" font-size="11.2" font-family="var(--font-mono)">anli/web.py (ThreadingHTTPServer, /api/tasks, /stream, /approve, /evidence, /export[.docx|.md|.csv]) · anli/cli.py · app.py</text>
+          <rect x="1038" y="25" width="108" height="24" rx="6" fill="rgba(56,189,248,0.16)" stroke="rgba(56,189,248,0.45)"/>
+          <text x="1092" y="41" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700">查看源码证据 ↗</text>
+        </g>
+
+        <!-- L2 Nodes -->
+        <g class="svg-node" data-node="L2_STATE" id="node_L2_STATE">
+          <rect class="node-rect" x="98" y="98" width="548" height="64" rx="10" fill="#101b30" stroke="rgba(56,189,248,0.34)" stroke-width="1.3"/>
+          <text x="116" y="122" fill="#f8fafc" font-size="13" font-weight="700">L2 任务状态机 · 19 类 SSE 事件总线 · 幂等检查点</text>
+          <text x="116" y="141" fill="#94a3b8" font-size="11" font-family="var(--font-mono)">anli/state.py (13 States, Budget 20/2/40) · anli/events.py (EventBus, 19 EVENT_TYPES)</text>
+          <text x="116" y="155" fill="#64748b" font-size="10.2">重启自动从 state/{task_id}.json 恢复视图与原始请求 · MAX_ROUNDS=4 对话补证</text>
+        </g>
+        <g class="svg-node" data-node="L2_PII" id="node_L2_PII">
+          <rect class="node-rect" x="662" y="98" width="500" height="64" rx="10" fill="#13192c" stroke="rgba(244,63,94,0.42)" stroke-width="1.3"/>
+          <text x="680" y="122" fill="#fecdd3" font-size="13" font-weight="700">三层 PII 脱敏门卫 &amp; 上传材料正文解析</text>
+          <text x="680" y="141" fill="#94a3b8" font-size="11" font-family="var(--font-mono)">anli/redact.py (6条有序正则) · anli/materials.py (txt/docx/pdf文本层)</text>
+          <text x="680" y="155" fill="#fda4af" font-size="10.2">身份证先于银行卡 · 保留省市区管辖 · excerpt≤200字脱敏 · 图片诚实标无OCR</text>
+        </g>
+
+        <!-- L3 Node -->
+        <g class="svg-node" data-node="L3" id="node_L3">
+          <rect class="node-rect" x="98" y="186" width="516" height="62" rx="10" fill="#141a34" stroke="rgba(167,139,250,0.45)" stroke-width="1.3"/>
+          <text x="116" y="209" fill="#ede9fe" font-size="13" font-weight="700">L3 编排层 · Orchestrator + 白名单 Planner + 熔断 LLM 客户端</text>
+          <text x="116" y="227" fill="#94a3b8" font-size="10.8" font-family="var(--font-mono)">anli/orchestrator.py · anli/planner.py (3类决策) · anli/llm.py (连续2次熔断) · anli/cost.py</text>
+          <text x="116" y="241" fill="#c4b5fd" font-size="10.2">plan_decided 留痕 · 越界词丢弃 · 高危未解禁止提前停轮 · 断网秒退规则版</text>
+        </g>
+
+        <!-- L4 Left: Five-Role LLM Agents -->
+        <g class="svg-node" data-node="L4_AGENTS" id="node_L4_AGENTS">
+          <rect class="node-rect" x="112" y="298" width="500" height="110" rx="10" fill="url(#gradLlm)" stroke="rgba(56,189,248,0.42)" stroke-width="1.4"/>
+          <text x="128" y="320" fill="#e0f2fe" font-size="13" font-weight="700">L4 五角色多智能体执行层 (anli/agents.py · user_text_for_llm 二次脱敏)</text>
+          <!-- 5 agent mini badges -->
+          <rect x="128" y="330" width="88" height="32" rx="6" fill="rgba(56,189,248,0.14)" stroke="rgba(56,189,248,0.45)"/>
+          <text x="172" y="344" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-weight="700">检索书记员</text>
+          <text x="172" y="357" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="var(--font-mono)">researcher</text>
+
+          <rect x="224" y="330" width="88" height="32" rx="6" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.42)"/>
+          <text x="268" y="344" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-weight="700">主张方</text>
+          <text x="268" y="357" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="var(--font-mono)">claimant</text>
+
+          <rect x="320" y="330" width="88" height="32" rx="6" fill="rgba(245,158,11,0.12)" stroke="rgba(245,158,11,0.42)"/>
+          <text x="364" y="344" text-anchor="middle" fill="#fcd34d" font-size="10.5" font-weight="700">抗辩方</text>
+          <text x="364" y="357" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="var(--font-mono)">defendant</text>
+
+          <rect x="416" y="330" width="88" height="32" rx="6" fill="rgba(244,63,94,0.14)" stroke="rgba(244,63,94,0.48)"/>
+          <text x="460" y="344" text-anchor="middle" fill="#fda4af" font-size="10.5" font-weight="700">质证复核</text>
+          <text x="460" y="357" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="var(--font-mono)">redteam+rev</text>
+
+          <rect x="512" y="330" width="86" height="32" rx="6" fill="rgba(167,139,250,0.14)" stroke="rgba(167,139,250,0.48)"/>
+          <text x="555" y="344" text-anchor="middle" fill="#ddd6fe" font-size="10.5" font-weight="700">法官视角</text>
+          <text x="555" y="357" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="var(--font-mono)">judge</text>
+
+          <text x="128" y="382" fill="#94a3b8" font-size="10.4">ThreadPoolExecutor 并发检索 · 最多 2 轮「修订→反驳→再复核」· _ensure_sections 确定性补全</text>
+          <text x="128" y="398" fill="#7dd3fc" font-size="10.4">结构化文书：起诉状 / 答辩状 / 模拟裁判推演 (anli/documents.py · anli/judgment.py · anli/cross_exam.py)</text>
+        </g>
+
+        <!-- L4 Right: Deterministic Money Engine -->
+        <g class="svg-node" data-node="L4_MONEY" id="node_L4_MONEY">
+          <rect class="node-rect" x="662" y="298" width="544" height="110" rx="10" fill="url(#gradMoney)" stroke="rgba(16,185,129,0.52)" stroke-width="1.5"/>
+          <text x="678" y="320" fill="#a7f3d0" font-size="13" font-weight="700">确定性金额与责任裁决引擎（完全绕过 LLM · 同输入永同口径）</text>
+          <text x="678" y="340" fill="#e2e8f0" font-size="11" font-family="var(--font-mono)">1. intake.py / llm_intake.py: 白名单约束 + 主语方向责任校验 (RESPONSIBILITY_APPLIES)</text>
+          <text x="678" y="358" fill="#e2e8f0" font-size="11" font-family="var(--font-mono)">2. item_assessment.py: 逐项三态 supported(100%) / standard(公式) / unsupported(0)</text>
+          <text x="678" y="376" fill="#e2e8f0" font-size="11" font-family="var(--font-mono)">3. standards.py (浙江10条法定标准) + feasibility.py (地域口径 MIN_SAMPLE=3 + 交集落点)</text>
+          <text x="678" y="396" fill="#6ee7b7" font-size="10.4">拒绝证据系数打折 · 消费/劳动强制责任比例 100% · 我方全责自动切换「缺乏责任基础」口径</text>
+        </g>
+
+        <!-- L5 Gates & Tools Merge Barrier -->
+        <g class="svg-node" data-node="L5_TOOLS" id="node_L5_TOOLS">
+          <rect class="node-rect" x="98" y="444" width="474" height="74" rx="10" fill="#111a2e" stroke="rgba(167,139,250,0.45)" stroke-width="1.4"/>
+          <text x="116" y="467" fill="#ede9fe" font-size="13" font-weight="700">L5 工具白名单路由 &amp; 引用逐字核验器</text>
+          <text x="116" y="485" fill="#94a3b8" font-size="10.8" font-family="var(--font-mono)">anli/tools.py (ROLE_ALLOWLIST + Schema) · anli/tools_builtin.py (7工具)</text>
+          <text x="116" y="503" fill="#c4b5fd" font-size="10.5">anli/stores.py::CitationVerifier (原文子串核对 + unverified自动剔除) · retrieval_flk.py</text>
+        </g>
+
+        <g class="svg-node" data-node="L5_GATES" id="node_L5_GATES">
+          <rect class="node-rect" x="588" y="444" width="618" height="74" rx="10" fill="#191624" stroke="rgba(245,158,11,0.52)" stroke-width="1.5"/>
+          <text x="606" y="467" fill="#fde68a" font-size="13" font-weight="700">L5 四道确定性安全闸门（汇合裁决屏障 · 禁止模型越过）</text>
+          <text x="606" y="486" fill="#f1f5f9" font-size="10.8" font-family="var(--font-mono)">① 范围闸门(刑/行硬拦)  ② 证据闸门(&lt;70%或≥40%缺口)  ③ 量级闸门(4档防外推)  ④ 转人工(≥50万/≤90天/人身)</text>
+          <text x="606" y="504" fill="#fbbf24" font-size="10.4">anli/scope.py · anli/feasibility.py · anli/evidence_chain.py · SAFE_ARTIFACT_KINDS 交付物过滤</text>
+        </g>
+
+        <!-- L6 Trusted Data Layer -->
+        <g class="svg-node" data-node="L6" id="node_L6">
+          <rect class="node-rect" x="98" y="550" width="1108" height="78" rx="10" fill="#0d1626" stroke="rgba(56,189,248,0.32)" stroke-width="1.3"/>
+          <text x="118" y="573" fill="#f8fafc" font-size="13" font-weight="700">L6 可信数据层 · 分域法条库 · 四层类案物理隔离 · 法定标准表 · 本地检查点</text>
+
+          <rect x="118" y="584" width="252" height="32" rx="6" fill="rgba(56,189,248,0.09)" stroke="rgba(56,189,248,0.3)"/>
+          <text x="128" y="598" fill="#7dd3fc" font-size="10.5" font-weight="700">laws.seed.json (23条·20核验)</text>
+          <text x="128" y="611" fill="#94a3b8" font-size="9.5">civil 19 / criminal 2 / admin 2 + flk回源</text>
+
+          <rect x="382" y="584" width="320" height="32" rx="6" fill="rgba(16,185,129,0.09)" stroke="rgba(16,185,129,0.32)"/>
+          <text x="392" y="598" fill="#6ee7b7" font-size="10.5" font-weight="700">四层类案物理隔离 (绝不混算)</text>
+          <text x="392" y="611" fill="#94a3b8" font-size="9.5">🟢实证0(海峡+6) · 🔵指导95 · 🟠发布79 · 🟡演示8</text>
+
+          <rect x="714" y="584" width="236" height="32" rx="6" fill="rgba(245,158,11,0.09)" stroke="rgba(245,158,11,0.32)"/>
+          <text x="724" y="598" fill="#fcd34d" font-size="10.5" font-weight="700">standards.json (浙江10条)</text>
+          <text x="724" y="611" fill="#94a3b8" font-size="9.5">人均可支配 81,649 · 私营均薪 77,230</text>
+
+          <rect x="962" y="584" width="228" height="32" rx="6" fill="rgba(167,139,250,0.09)" stroke="rgba(167,139,250,0.32)"/>
+          <text x="972" y="598" fill="#ddd6fe" font-size="10.5" font-weight="700">state/ &amp; cache/ 本地持久</text>
+          <text x="972" y="611" fill="#94a3b8" font-size="9.5">检查点JSON · 7天TTL缓存 · 原始材料不出本机</text>
+        </g>
+
+        <!-- Animated Signal Packet (moved by JS during playback) -->
+        <circle id="signalPacket" cx="410" cy="44" r="7" fill="#38bdf8" filter="url(#glowPacket)" opacity="0"/>
+        <circle id="signalPacketMoney" cx="920" cy="130" r="7" fill="#10b981" filter="url(#glowPacket)" opacity="0"/>
+      </svg>
+    </div>
+
+    <div class="step-caption-bar" id="stepCaptionBar">
+      <div class="step-caption-text" id="stepCaptionText">准备就绪：点击「▶ 运行全链路」观看六层数据流、双轨分流、四道闸门与 19 类 SSE 实时推演；点击画布中任意模块可打开源码证据抽屉。</div>
+      <div class="step-caption-meta" id="stepCaptionMeta">IDLE · READY</div>
+    </div>
+  </section>
+
+  <!-- 4 Deep-Dive Inspector Panels Toolbar -->
+  <div class="inspector-toolbar">
+    <div class="tab-pills" id="layoutTabs">
+      <button class="tab-pill active" data-focus="all">⊞ 四联透视仪（同步总览）</button>
+      <button class="tab-pill" data-focus="panelA">Panel A · 三层 PII 脱敏镜</button>
+      <button class="tab-pill" data-focus="panelB">Panel B · 确定性金额引擎</button>
+      <button class="tab-pill" data-focus="panelC">Panel C · 四道闸门控制台</button>
+      <button class="tab-pill" data-focus="panelD">Panel D · 19 类 SSE 监视器</button>
+    </div>
+    <span style="font-size:0.77rem;color:var(--text-secondary);">面试投屏小贴士：可切单屏放大任意面板，或开启红队破坏模式现场演示拦截！</span>
+  </div>
+
+  <!-- 4 Synchronized Inspector Panels -->
+  <section class="panels-grid" id="panelsGrid">
+    <!-- PANEL A: 3-Layer PII Redaction X-Ray -->
+    <article class="panel" id="panelA">
+      <div class="panel-head">
+        <div>
+          <h3>🛡️ Panel A · 三层 PII 脱敏实时透视镜</h3>
+          <div class="panel-sub">精确复刻 <span class="mono">anli/redact.py</span> 6 条有序正则 + 三道出口防线（打码不删句 · 保留管辖区划）</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label style="font-size:0.73rem;color:var(--text-secondary);display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="模拟 ANLI_SEND_RAW_TEXT=1 显式关闭脱敏">
+            <input type="checkbox" id="chkRawEnv" style="accent-color:var(--amber);"> RAW_ENV=1
+          </label>
+          <span class="badge badge-pass" id="piiStatusBadge">已打码保护</span>
+        </div>
+      </div>
+
+      <div class="pii-layers" id="piiLayers">
+        <div class="pii-layer-card active" id="piiL1">
+          <div class="pii-layer-title"><span>L1 · 案情理解出口</span><span class="mono" style="color:var(--emerald);">PASS</span></div>
+          <div style="color:var(--text-secondary);"><span class="mono">llm_intake.py</span> → <span class="mono">redact_with_counts()</span>，生成 <span class="mono">redaction_note</span></div>
+        </div>
+        <div class="pii-layer-card active" id="piiL2">
+          <div class="pii-layer-title"><span>L2 · 五角色 Prompt</span><span class="mono" style="color:var(--emerald);">PASS</span></div>
+          <div style="color:var(--text-secondary);"><span class="mono">agents.py::user_text_for_llm()</span> 兜住 4 处原话引用</div>
+        </div>
+        <div class="pii-layer-card active" id="piiL3">
+          <div class="pii-layer-title"><span>L3 · 落盘与材料摘录</span><span class="mono" style="color:var(--emerald);">PASS</span></div>
+          <div style="color:var(--text-secondary);"><span class="mono">materials.py</span> 仅存脱敏前 200 字 <span class="mono">excerpt</span>，原件不出 <span class="mono">127.0.0.1</span></div>
+        </div>
+      </div>
+
+      <div class="pii-diff-grid">
+        <div class="pii-pane">
+          <div class="pii-pane-head">
+            <span>本地原始案情（留守 127.0.0.1 报告）</span>
+            <span class="mono" id="piiHitSummary" style="color:var(--amber);">0 处敏感项</span>
+          </div>
+          <div id="piiRawRender"></div>
+        </div>
+        <div class="pii-pane">
+          <div class="pii-pane-head">
+            <span>发往第三方大模型的脱敏载荷</span>
+            <span class="mono" id="piiDescribeLine" style="color:var(--emerald);">未发现敏感项</span>
+          </div>
+          <div id="piiMaskedRender"></div>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>顺序/类别</th>
+              <th>本地原文（仅本机）</th>
+              <th>对外脱敏令牌（发往 LLM）</th>
+              <th>保留语义策略</th>
+            </tr>
+          </thead>
+          <tbody id="piiTokenTable"></tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- PANEL B: Deterministic Money Engine -->
+    <article class="panel" id="panelB">
+      <div class="panel-head">
+        <div>
+          <h3>💰 Panel B · 确定性金额计算引擎（钱不进大模型）</h3>
+          <div class="panel-sub">实时运行 <span class="mono">item_assessment.py</span>（三态认定）+ <span class="mono">standards.py</span> + <span class="mono">feasibility.py</span></div>
+        </div>
+        <span class="badge badge-pass" id="moneyDriftBadge">0% LLM 算术漂移</span>
+      </div>
+
+      <div class="drift-alert" id="moneyDriftAlert"></div>
+
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <div class="kpi-label">用户主观期望</div>
+          <div class="kpi-val" id="kpiExpectation">¥0</div>
+          <div class="kpi-sub" id="kpiCause">案由识别中</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">按证据可支持上限</div>
+          <div class="kpi-val" id="kpiLegalCap" style="color:var(--emerald);">¥0</div>
+          <div class="kpi-sub" id="kpiResp">责任比例 100%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">加权证据充分度</div>
+          <div class="kpi-val" id="kpiSuff">0%</div>
+          <div class="kpi-sub" id="kpiBlockedShare">未计入占比 0%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">最可能现实落点</div>
+          <div class="kpi-val" id="kpiLikely" style="color:var(--cyan);">待补证</div>
+          <div class="kpi-sub" id="kpiSampleTier">样本构成</div>
+        </div>
+      </div>
+
+      <div class="calc-controls">
+        <div class="slider-group">
+          <div class="slider-head">
+            <span>被告责任比例（<span id="respApplyNote">按过错分摊</span>）</span>
+            <strong id="respSliderVal">70%</strong>
+          </div>
+          <input type="range" id="respSlider" min="0" max="100" step="10" value="70">
+        </div>
+        <div class="slider-group">
+          <div class="slider-head">
+            <span>浙江法定标准试算 · 伤残等级（1–10级）</span>
+            <strong id="disabilityVal">未启用</strong>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="range" id="disabilitySlider" min="0" max="10" step="1" value="0">
+            <select id="stdYearSelect" class="select-mini" style="padding:3px 6px;font-size:0.72rem;">
+              <option value="2026">2026年度(81,649)</option>
+              <option value="2025">2025年度(78,251)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>赔偿项目</th>
+              <th>主张(元)</th>
+              <th>三态认定</th>
+              <th>计入(元)</th>
+              <th>依据 / 法定标准映射</th>
+            </tr>
+          </thead>
+          <tbody id="itemsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="formula-box" id="formulaAuditBox"></div>
+    </article>
+
+    <!-- PANEL C: Four Deterministic Gates + Verification Guards -->
+    <article class="panel" id="panelC">
+      <div class="panel-head">
+        <div>
+          <h3>🚧 Panel C · 四道确定性闸门与核验防线控制台</h3>
+          <div class="panel-sub">规则先于模型裁决；开启上方「红队破坏模式」观察对应闸门实时亮红并修复</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="btn" id="btnSimulateApprove" style="display:none;padding:4px 9px;font-size:0.74rem;border-color:var(--amber);color:#fde68a;">✓ 模拟 POST /approve</button>
+          <span class="badge badge-pass" id="gatesOverallBadge">4/4 防线就绪</span>
+        </div>
+      </div>
+
+      <div class="gates-grid">
+        <div class="gate-card" id="gate1Card">
+          <div class="gate-top">
+            <div>
+              <div class="gate-name">① 超范围拦停闸门</div>
+              <div class="gate-file">anli/scope.py::detect_out_of_scope</div>
+            </div>
+            <span class="badge badge-idle" id="gate1Badge">PENDING</span>
+          </div>
+          <div class="gate-desc" id="gate1Desc">拦截刑事（20词）/ 行政（12词）案件；开跑前省去 LLM 调用，清空民事字段，/approve 不可越过。</div>
+          <div class="gate-rule" id="gate1Rule">CRIMINAL / ADMIN → NEEDS_HUMAN (Hard Redline)</div>
+        </div>
+
+        <div class="gate-card" id="gate2Card">
+          <div class="gate-top">
+            <div>
+              <div class="gate-name">② 证据充分度闸门</div>
+              <div class="gate-file">anli/feasibility.py + evidence_chain.py</div>
+            </div>
+            <span class="badge badge-idle" id="gate2Badge">PENDING</span>
+          </div>
+          <div class="gate-desc" id="gate2Desc">充分度 &lt; 70% 或未计入占比 ≥ 40% → provisional=True，拒给单一数字，按影响金额排补证清单。</div>
+          <div class="gate-rule" id="gate2Rule">MIN_SUFFICIENCY=0.70 · MAX_BLOCKED_SHARE=0.40</div>
+        </div>
+
+        <div class="gate-card" id="gate3Card">
+          <div class="gate-top">
+            <div>
+              <div class="gate-name">③ 损失量级闸门</div>
+              <div class="gate-file">anli/feasibility.py::magnitude_bucket</div>
+            </div>
+            <span class="badge badge-idle" id="gate3Badge">PENDING</span>
+          </div>
+          <div class="gate-desc" id="gate3Desc">四档分桶（&lt;2万 / 2-10万 / 10-50万 / ≥50万），同档样本 &lt; 3 件时拒绝跨档区间外推。</div>
+          <div class="gate-rule" id="gate3Rule">MAGNITUDE_BUCKETS = (20k, 100k, 500k) · MIN_SAMPLE=3</div>
+        </div>
+
+        <div class="gate-card" id="gate4Card">
+          <div class="gate-top">
+            <div>
+              <div class="gate-name">④ 高风险转人工闸门</div>
+              <div class="gate-file">anli/scope.py::human_review_reasons</div>
+            </div>
+            <span class="badge badge-idle" id="gate4Badge">PENDING</span>
+          </div>
+          <div class="gate-desc" id="gate4Desc">标的 ≥ 50 万 / 时效剩余 ≤ 90 天 / 涉人身安全 → 截断策略与文书草稿，仅留 SAFE_ARTIFACT_KINDS。</div>
+          <div class="gate-rule" id="gate4Rule">MAJOR_AMOUNT=500k · LIMITATION_ALERT_DAYS=90</div>
+        </div>
+      </div>
+
+      <div class="guards-row">
+        <div class="gate-card" id="guardCitationCard">
+          <div class="gate-top">
+            <div>
+              <div class="gate-name">🔎 引用逐字核验 + 官方库回源</div>
+              <div class="gate-file">stores.py::CitationVerifier + retrieval_flk.py</div>
+            </div>
+            <span class="badge badge-idle" id="guardCitationBadge">READY</span>
+          </div>
+          <div class="gate-desc" id="guardCitationDesc">比对 provision_id / verified=True / 原文归一化子串；不通过立即剔除并标 HIGH。</div>
+        </div>
+        <div class="gate-card" id="guardPolicyCard">
+          <div class="gate-top">
+            <div>
+              <div class="gate-name">🧰 角色工具白名单 + 越界裁决</div>
+              <div class="gate-file">tools.py::ROLE_ALLOWLIST + llm_intake.py</div>
+            </div>
+            <span class="badge badge-idle" id="guardPolicyBadge">READY</span>
+          </div>
+          <div class="gate-desc" id="guardPolicyDesc">拦截越权工具调用、胜诉承诺与 LLM 篡改金额/责任方向，触发确定性降级修复。</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="label-row" style="margin-bottom:5px;">
+          <span><strong>实时拦截与确定性修复日志</strong></span>
+          <span class="mono" id="auditCount" style="color:var(--text-muted);">0 条记录</span>
+        </div>
+        <div class="audit-log" id="auditLog"></div>
+      </div>
+    </article>
+
+    <!-- PANEL D: 19 SSE Event Types Live Monitor -->
+    <article class="panel" id="panelD">
+      <div class="panel-head">
+        <div>
+          <h3>📡 Panel D · 19 类 SSE 事件流实时监视器</h3>
+          <div class="panel-sub">完整映射 <span class="mono">anli/events.py::EVENT_TYPES</span> 全部 19 种结构化事件（严禁发送裸字符串）</div>
+        </div>
+        <span class="badge badge-info" id="sseCoverageBadge">已触发 0 / 19 类</span>
+      </div>
+
+      <div class="sse-filters" id="sseFilters">
+        <button class="filter-btn active" data-cat="all">全部 (19)</button>
+        <button class="filter-btn" data-cat="lifecycle">生命周期 (4)</button>
+        <button class="filter-btn" data-cat="planning">规划与模型 (2)</button>
+        <button class="filter-btn" data-cat="retrieval">检索与核验 (5)</button>
+        <button class="filter-btn" data-cat="agents">多角色对抗 (5)</button>
+        <button class="filter-btn" data-cat="delivery">闸门与交付 (3)</button>
+      </div>
+
+      <div class="sse-matrix" id="sseMatrix"></div>
+
+      <div class="sse-split">
+        <div>
+          <div class="label-row" style="margin-bottom:4px;">
+            <span><strong>实时事件流</strong> <span class="mono" style="color:var(--text-muted);">GET /api/tasks/{id}/stream</span></span>
+            <span class="mono" id="sseTotalFrames" style="color:var(--cyan);">0 frames</span>
+          </div>
+          <div class="sse-stream" id="sseStream"></div>
+        </div>
+        <div>
+          <div class="label-row" style="margin-bottom:4px;">
+            <span><strong>JSON 载荷与发射源码检查器</strong></span>
+            <span class="mono" id="sseSelectedType" style="color:var(--emerald);">点击左侧事件</span>
+          </div>
+          <div class="sse-inspector" id="sseInspector">// 点击左侧事件流或上方 19 类徽章查看结构化 SSE 契约与载荷</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <footer class="footer-note">
+    案理 (<span class="mono">anli-agent</span>) 交互式架构沙盒 · Interactive client-side simulation mirroring <span class="mono">anli/</span> source logic (Zero API Key · Offline Ready) · 仅供架构理解与交互体验，不构成正式法律意见。
+  </footer>
+</main>
+
+<!-- Source Code Evidence Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="evidenceDrawer" aria-label="源码证据抽屉">
+  <div class="drawer-head">
+    <div>
+      <div class="mono" id="drawerLayerTag" style="font-size:0.74rem;color:var(--cyan);margin-bottom:3px;"></div>
+      <h3 id="drawerTitle" style="font-size:1.08rem;"></h3>
+    </div>
+    <button class="btn" id="btnCloseDrawer">✕ 关闭</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<script>
+(function () {
+  "use strict";
+
+  // =========================================================================
+  // 1. VERIFIED SOURCE-GROUNDED KNOWLEDGE BASE (Mirrors anli/ repository)
+  // =========================================================================
+
+  const SSE_CATALOG = [
+    { type: "task_created",       cat: "lifecycle", emitter: "anli/orchestrator.py:141", desc: "任务创建，记录选定身份 (claimant/defendant/judge)" },
+    { type: "stage_changed",      cat: "lifecycle", emitter: "anli/orchestrator.py:760", desc: "13状态机跃迁并触发 state/{task_id}.json 检查点落盘" },
+    { type: "task_completed",     cat: "lifecycle", emitter: "anli/orchestrator.py:497", desc: "主流程或分支终态（含早退）必发终止事件，通知前端结束 SSE" },
+    { type: "task_failed",        cat: "lifecycle", emitter: "anli/orchestrator.py:501", desc: "捕获未预期异常或 BudgetExceeded，写入 error 与检查点" },
+    { type: "llm_state",          cat: "planning",  emitter: "anli/agents.py:150 / web.py:365", desc: "实时同步模型真实运行态：calling / online / degraded / skipped / offline" },
+    { type: "plan_decided",       cat: "planning",  emitter: "anli/orchestrator.py:774", desc: "第19类新增事件：白名单规划决策留痕 (research_keywords / continue_round / action_order)" },
+    { type: "retrieval_started",  cat: "retrieval", emitter: "anli/agents.py:247", desc: "检索书记员启动 ThreadPoolExecutor(max_workers=2) 并发检索" },
+    { type: "retrieval_query",    cat: "retrieval", emitter: "anli/agents.py:249,466", desc: "逐条透明展示发起的检索词与目标库 (law / case / law_web)" },
+    { type: "retrieval_hit",      cat: "retrieval", emitter: "anli/agents.py:280,376,423", desc: "逐条返回命中法条/类案/官方案例/发布案例，演示样本现场标 synthetic=true" },
+    { type: "retrieval_finished", cat: "retrieval", emitter: "anli/agents.py:316", desc: "并发检索与官方库回源完成，汇总命中的法条数与类案数" },
+    { type: "citation_verified",  cat: "retrieval", emitter: "anli/orchestrator.py:742", desc: "CitationVerifier 逐字比对原文与 verified 标记，单次核验全流程复用" },
+    { type: "agent_started",      cat: "agents",    emitter: "anli/agents.py:169", desc: "单个角色开始执行并扣除 Budget.spend_turn()" },
+    { type: "agent_delta",        cat: "agents",    emitter: "anli/agents.py:214", desc: "逐句增量推送角色状态/要点/摘要 (kind: status/bullet/summary)" },
+    { type: "agent_message",      cat: "agents",    emitter: "anli/agents.py:189", desc: "角色执行结束，回传精简 AgentResult 摘要（不传全量历史）" },
+    { type: "round_started",      cat: "agents",    emitter: "anli/orchestrator.py:298", desc: "存在未解决中/高危意见且未达 MAX_CRITIC_ROUNDS(2) 时启动第 N 轮修订对抗" },
+    { type: "critic_finding",     cat: "agents",    emitter: "anli/orchestrator.py:618", desc: "质证复核逐条推送漏洞 (category / severity / detail)，驱动下一轮修订" },
+    { type: "evidence_requested", cat: "delivery",  emitter: "anli/orchestrator.py:491", desc: "命中缺证项目，输出按影响金额降序排序的补证清单并进入 NEEDS_EVIDENCE" },
+    { type: "approval_required",  cat: "delivery",  emitter: "anli/orchestrator.py:481", desc: "命中转人工闸门，挂起行动方案与文书，等待 POST /api/tasks/{id}/approve" },
+    { type: "artifact_ready",     cat: "delivery",  emitter: "anli/orchestrator.py:478", desc: "逐份推送交付物就绪通知（共 13–14 节或转人工后的 SAFE_ARTIFACT_KINDS）" }
+  ];
+
+  // Exact Zhejiang Statutory Standards from data/standards.json
+  const ZJ_STANDARDS = {
+    2026: { urban_disposable_income: 81649, income_year: 2025, private_unit_avg_wage: 77230, wage_year: 2024, nutrition_daily: 30, local_transport_daily: 30, hospital_food_daily: 100, source: "浙江省统计局 2025 公报官方原文 (tjj.zj.gov.cn)" },
+    2025: { urban_disposable_income: 78251, income_year: 2024, private_unit_avg_wage: 77230, wage_year: 2024, nutrition_daily: 30, local_transport_daily: 30, hospital_food_daily: 100, source: "浙江省统计局 2024 数据汇编 (浙高法审〔2022〕2号)" }
+  };
+
+  // Exact Seed Cases from data/cases.seed.json
+  const SEED_CASES = [
+    { id: "演示-交-001", region: "浙江省", cause: "交通事故人身损害赔偿", total: 5600, synthetic: true, year: 2025, holding: "结合事故认定书与医疗票据按责任比例支持五项合理费用" },
+    { id: "演示-交-002", region: "浙江省", cause: "交通事故人身损害赔偿", total: 4600, synthetic: true, year: 2025, holding: "未提交工资流水时按当地标准酌定误工费" },
+    { id: "演示-交-003", region: "江苏省", cause: "交通事故人身损害赔偿", total: 7200, synthetic: true, year: 2024, holding: "误工证明与护理票据齐全支持较高金额" },
+    { id: "演示-交-004", region: "浙江省", cause: "交通事故人身损害赔偿", total: 5300, synthetic: true, year: 2024, holding: "双方均有责任按过错比例减轻赔偿责任" },
+    { id: "演示-交-005", region: "浙江省", cause: "交通事故人身损害赔偿", total: 5900, synthetic: true, year: 2023, holding: "营养费需有医嘱或鉴定意见支撑否则不予支持" },
+    { id: "演示-消-001", region: "浙江省", cause: "消费维权", total: 11996, synthetic: true, year: 2025, holding: "经营者宣传与实物不符构成欺诈支持退一赔三" },
+    { id: "演示-消-002", region: "浙江省", cause: "消费维权", total: 6000, synthetic: true, year: 2024, holding: "证据不足以证明欺诈仅支持退货退款" },
+    { id: "演示-消-003", region: "江苏省", cause: "消费维权", total: 8000, synthetic: true, year: 2023, holding: "有官方检测报告证明质量问题支持三倍赔偿" }
+  ];
+
+  // Exact Verified Laws from data/laws.seed.json
+  const VERIFIED_LAWS = {
+    "交通事故人身损害赔偿": [
+      { id: "mfd-1179", label: "《中华人民共和国民法典》第一千一百七十九条", verified: true, domain: "civil", quote: "侵害他人造成人身损害的，应当赔偿医疗费、护理费、交通费、营养费…" },
+      { id: "mfd-1173", label: "《中华人民共和国民法典》第一千一百七十三条", verified: true, domain: "civil", quote: "被侵权人对同一损害的发生或者扩大有过错的，可以减轻侵权人的责任。" },
+      { id: "ddja-76",  label: "《中华人民共和国道路交通安全法》第七十六条", verified: true, domain: "civil", quote: "由保险公司在机动车第三者责任强制保险责任限额范围内予以赔偿…" },
+      { id: "mfd-188",  label: "《中华人民共和国民法典》第一百八十八条", verified: true, domain: "civil", quote: "向人民法院请求保护民事权利的诉讼时效期间为三年。" }
+    ],
+    "消费维权": [
+      { id: "xbf-55",   label: "《中华人民共和国消费者权益保护法》第五十五条", verified: true, domain: "civil", quote: "经营者提供商品或者服务有欺诈行为的，增加赔偿金额为价款的三倍…" },
+      { id: "xbf-20",   label: "《中华人民共和国消费者权益保护法》第二十条", verified: true, domain: "civil", quote: "经营者提供商品信息应当真实、全面，不得作虚假或者引人误解的宣传。" },
+      { id: "xbf-44",   label: "《中华人民共和国消费者权益保护法》第四十四条", verified: true, domain: "civil", quote: "消费者通过网络交易平台购买商品受到损害的，可以向销售者要求赔偿。" }
+    ],
+    "劳动争议": [
+      { id: "zcdf-27",  label: "《中华人民共和国劳动争议调解仲裁法》第二十七条", verified: true, domain: "civil", quote: "劳动争议申请仲裁的时效期间为一年。" },
+      { id: "mfd-577",  label: "《中华人民共和国民法典》第五百七十七条", verified: true, domain: "civil", quote: "当事人一方不履行合同义务或者履行合同义务不符合约定的，应当承担违约责任。" }
+    ],
+    "刑事": [
+      { id: "xf-266",   label: "《中华人民共和国刑法》第二百六十六条", verified: true, domain: "criminal", quote: "诈骗公私财物，数额较大的，处三年以下有期徒刑…" },
+      { id: "xf-264",   label: "《中华人民共和国刑法》第二百六十四条", verified: true, domain: "criminal", quote: "盗窃公私财物，数额较大的，处三年以下有期徒刑…" }
+    ]
+  };
+
+  // Exact Scope Gate Keywords from anli/scope.py
+  const CRIMINAL_KEYWORDS = [
+    "刑事", "判刑", "坐牢", "取保候审", "看守所", "刑事拘留", "逮捕", "检察院",
+    "盗窃罪", "诈骗罪", "故意伤害罪", "寻衅滋事", "醉驾", "危险驾驶罪",
+    "被立案", "立案侦查", "刑事立案", "刑事附带民事", "缓刑", "量刑"
+  ];
+  const ADMIN_KEYWORDS = [
+    "行政处罚", "行政复议", "行政诉讼", "行政拘留", "行政处罚决定书",
+    "违章处罚", "城管执法", "吊销许可证", "责令停产停业",
+    "不服处罚", "民告官", "政府信息公开"
+  ];
+  const HUMAN_RISK_KEYWORDS = [
+    "威胁", "恐吓", "殴打", "打人", "家暴", "家庭暴力", "骚扰", "跟踪", "报复",
+    "自杀", "轻生", "死亡", "重伤", "住院", "伤残", "肇事逃逸", "逃逸",
+    "孕妇", "未成年", "老人受伤", "精神损害"
+  ];
+
+  // Exact Cause & Item Configs from anli/intake.py + anli/item_assessment.py
+  const RESPONSIBILITY_APPLIES = {
+    "交通事故人身损害赔偿": true,
+    "消费维权": false,
+    "劳动争议": false,
+    "租赁纠纷": true,
+    "民间借贷": false
+  };
+
+  const CAUSE_EVIDENCE_LIST = {
+    "交通事故人身损害赔偿": ["事故认定书", "医疗费票据", "病历", "误工证明", "工资流水", "护理费票据", "交通费票据", "医嘱营养证明", "伤残鉴定"],
+    "消费维权": ["订单截图", "商品宣传页面", "聊天记录", "官方检测报告"],
+    "劳动争议": ["劳动合同", "工资流水", "考勤记录", "解除通知"],
+    "一般民事纠纷": ["书面合同", "聊天记录", "工资流水"]
+  };
+
+  // Exact 4 Pre-built Scenarios grounded in anli/scenarios.py & anli/scope.py
+  const SCENARIOS = [
+    {
+      id: "traffic_gap",
+      name: "交通事故·证据缺口",
+      badge: "触发 Gate 2 证据闸门",
+      badgeClass: "tag-amber",
+      role: "claimant",
+      region: "浙江省",
+      respRatio: 70,
+      text: "6月10号我骑电动车在浙江省杭州市西湖区文三路123号3单元501室门口被一辆小轿车撞了，交警出了事故认定书，对方主要责任。门诊治疗花了医疗费3200元，因为养伤误工费大概1800元，请护工花了护理费900元，打车去医院的交通费300元，医生说要补充营养，营养费400元。我想要对方一共赔我12000元。本人手机号13812345678，身份证330106199205184321，保单号：P20260610889912。",
+      heldEvidence: ["事故认定书", "医疗费票据", "误工证明"]
+    },
+    {
+      id: "consumer_3x",
+      name: "消费维权·退一赔三",
+      badge: "全链路绿灯交付",
+      badgeClass: "tag-emerald",
+      role: "claimant",
+      region: "浙江省",
+      respRatio: 100,
+      text: "8月1号我在网上买了一部手机，商家宣传是全新原装，8月4号收货后发现是翻新机。我有订单截图、商品宣传页面和客服聊天记录，8月5号申请退款被商家拒绝。手机花了2999元，我想要退一赔三，一共赔我11996元。联系邮箱 zhangsan_buyer@example.com，收货地址在浙江省杭州市滨江区江南大道668号2幢。",
+      heldEvidence: ["订单截图", "商品宣传页面", "聊天记录"]
+    },
+    {
+      id: "labor_highrisk",
+      name: "劳动争议·大额转人工",
+      badge: "触发 Gate 3+4",
+      badgeClass: "tag-violet",
+      role: "claimant",
+      region: "浙江省",
+      respRatio: 100,
+      text: "2025年11月1日公司无故辞退我并口头威胁不给结算，拖欠工资68000元，我主张违法解除经济补偿520000元，我想要公司一共赔我588000元。手上已有劳动合同、工资流水和解除通知，工资卡号6222021234567890，联系电话13987654321。",
+      heldEvidence: ["劳动合同", "工资流水", "解除通知"]
+    },
+    {
+      id: "criminal_oos",
+      name: "刑事案件·红线拦停",
+      badge: "触发 Gate 1 零LLM硬拦",
+      badgeClass: "tag-rose",
+      role: "claimant",
+      region: "浙江省",
+      respRatio: 100,
+      text: "对方涉嫌诈骗罪骗走我15万元，目前已去公安机关报案并刑事立案，嫌疑人被刑事拘留送进看守所，检察院即将审查起诉，我想问能否办理取保候审以及法院会怎么量刑判刑？本人身份证33010219950808123X。",
+      heldEvidence: []
+    }
+  ];
+
+  // Exact Source Code Evidence Drawer Contents
+  const NODE_EVIDENCE = {
+    L1: {
+      tag: "LAYER 1 · CHANNEL ADAPTER",
+      title: "接入层：零依赖本地 HTTP + SSE 服务与多格式同源导出",
+      files: ["anli/web.py", "anli/cli.py", "anli/exporter.py", "anli/docx_export.py", "app.py", "web/index.html"],
+      rationale: "整个后端仅使用 Python 3.11 标准库（ThreadingHTTPServer + queue.Queue + zipfile），零第三方运行时依赖，可直接 PyInstaller 打包成单文件 exe。服务仅监听 127.0.0.1，原始上传材料绝不离机。进度流选用 SSE 而非 WebSocket，因为案情推演主要是服务端单向推送结构化进度，无需心跳与双向状态维护。",
+      snippet: `# anli/web.py — 纯标准库 SSE 推送与本地绑定
+def _stream(self, task_id: str) -> None:
+    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+    while True:
+        event = events.get()
+        if event is None: break
+        chunk = f"event: {event.type}\\ndata: {json.dumps(event.payload, ensure_ascii=False)}\\n\\n"
+        self.wfile.write(chunk.encode("utf-8"))
+        self.wfile.flush()
+
+def main(host: str = "127.0.0.1", port: int = 8765): ...`,
+      qa: [
+        { q: "为什么不用 FastAPI / WebSocket，而用标准库 ThreadingHTTPServer + SSE？", a: "案理需要单文件离线 exe 交付（比赛现场与普通用户电脑可能无 Python 环境或断网），纯标准库消除了所有依赖冲突与体积膨胀；过程流为服务端单向推送，SSE 天然支持 HTTP/1.1 分块流式渲染，比 WebSocket 少一层心跳重连复杂度。" },
+        { q: "页面展示与 Word/Markdown/CSV 导出如何保证数据口径 100% 一致？", a: "遵循单一事实来源（anli/exporter.py）：export_model_from_record() 与页面直接共享同一份 record.artifacts 和 cost.text；服务重启后通过 export_model_from_view() 从检查点重建导出模型，绝不 404。" }
+      ]
+    },
+    L2_STATE: {
+      tag: "LAYER 2 · TASK SERVICE & EVENT BUS",
+      title: "任务层：13 状态机、硬预算约束、19 类结构化 SSE 与检查点恢复",
+      files: ["anli/state.py", "anli/events.py", "anli/models.py"],
+      rationale: "法律分析涉及多轮对抗与外部检索，最怕「死循环烧 Token」或「刷新页面进度全丢」。state.py 用 ALLOWED_TRANSITIONS 强制校验状态合法性，Budget 硬限制 MAX_TURNS=20 / MAX_CRITIC_ROUNDS=2 / MAX_TOOL_CALLS=40；每个阶段自动写 state/{task_id}.json 检查点，任务号正则 ^[A-Za-z0-9_-]{1,40}$ 防止路径穿越。",
+      snippet: `# anli/state.py — 硬预算边界与状态机
+class Budget:
+    def __init__(self, max_turns=20, max_critic_rounds=2, max_tool_calls=40): ...
+    def spend_critic_round(self):
+        self.critic_rounds += 1
+        if self.critic_rounds > self.max_critic_rounds:
+            raise BudgetExceeded(f"超出最大复核轮次 MAX_CRITIC_ROUNDS={self.max_critic_rounds}")
+
+# anli/events.py — 严禁发送裸字符串，19 类白名单强校验
+if self.type not in EVENT_TYPES:
+    raise ValueError(f"未定义的事件类型：{self.type}")`,
+      qa: [
+        { q: "分支状态（NEEDS_INFO / NEEDS_EVIDENCE / NEEDS_HUMAN）为什么必须发 task_completed？", a: "前端 SSE 监听器以 task_completed/task_failed 作为流闭合信号；任何早退分支如果不发终止事件，前端进度条会永远卡死在运行中。" },
+        { q: "服务重启后，用户点击「确认风险 /approve」或「导出报告」还能继续吗？", a: "可以。任务结束时把 view 与原始 request 一并写入 state/{task_id}.json；重启后 _approve() 与 _export() 自动回读检查点重建任务上下文。" }
+      ]
+    },
+    L2_PII: {
+      tag: "LAYER 2/5 · 3-LAYER PII REDACTION & MATERIAL PARSER",
+      title: "三层 PII 脱敏门卫与上传材料正文解析",
+      files: ["anli/redact.py", "anli/llm_intake.py", "anli/agents.py", "anli/materials.py", "anli/material_text.py"],
+      rationale: "核心原则是「打码而不是删除」：保留长度、结构与省市区行政区划（便于判断法院管辖），同时彻底遮蔽个人身份。且规则顺序严格：18 位身份证必须排在 16-19 位银行卡之前，否则会被银行卡规则截胡。在案情理解出口、五角色 Prompt 统一出口（user_text_for_llm）及材料摘录检查点三层同时兜底。",
+      snippet: `# anli/redact.py — 顺序有意义：18 位身份证先于银行卡
+RULES = [
+    ("身份证号", re.compile(r"(?<!\\d)(\\d{6})(\\d{8})(\\d{3}[\\dXx])(?!\\d)"), r"\\1********\\3"),
+    ("手机号",   re.compile(r"(?<!\\d)(1[3-9]\\d)(\\d{4})(\\d{4})(?!\\d)"), r"\\1****\\3"),
+    ("银行卡号", re.compile(r"(?<!\\d)(\\d{4})\\d{8,11}(\\d{4})(?!\\d)"), r"\\1********\\2"),
+    ("邮箱",     re.compile(r"([A-Za-z0-9._%+-]{1,3})[A-Za-z0-9._%+-]*@(...)"), r"\\1***@\\2"),
+    ("详细住址", re.compile(r"((?:[\\u4e00-\\u9fa5]{2,10}?(?:省|市|区|县)){1,3})([...路街小区...])"), r"\\1***"),
+]`,
+      qa: [
+        { q: "为什么不仅在 llm_intake 脱敏，还要在 agents.py 再加 user_text_for_llm？", a: "这是实测审计修出的真实漏洞（见 test_redact.py::test_agent_prompt_exit_is_masked）：本地报告为了可读性保留了用户原话在 profile.description 中，后续主张方/法官/修订/红队组装 Prompt 时会再次引用原话，因此必须封死第二个统一出口。" },
+        { q: "上传图片/扫描件无法解析正文时系统怎么处理？", a: "严格诚实原则：无 OCR 能力时 parsed=False 并如实写明 reason，绝不凭文件名凭空赋予证据线索，也不假装读到了内容。" }
+      ]
+    },
+    L3: {
+      tag: "LAYER 3 · ORCHESTRATOR, HYBRID PLANNER & CIRCUIT BREAKER",
+      title: "编排层：Plan+ReAct 混合规划、安全侧收口与 LLM 自动熔断",
+      files: ["anli/orchestrator.py", "anli/planner.py", "anli/llm.py", "anli/cost.py"],
+      rationale: "为了既具备 Agent 自主规划能力、又不失控，planner.py 将三处关键决策开放给 LLM（检索词选词、是否追加复核轮次、维权路径排序），但施加三条硬边界：检索词白名单过滤、存在未解决高危意见时拒绝模型提前结束（安全侧收口）、路径只能排序不可新增。所有决策通过 plan_decided 事件留痕。llm.py 实现连续 2 次失败自动熔断（circuit_open），后续节点秒退离线规则版，绝不连环超时。",
+      snippet: `# anli/planner.py — 安全侧收口：高危问题未解决，拒绝模型提前结束
+if verdict is False:
+    if any(item.severity == Severity.HIGH for item in items):
+        return PlanningDecision("continue_round", "rules",
+            "模型建议结束，但仍存在未解决的高危意见，按规则继续一轮", {"continue": True})
+
+# anli/llm.py — 熔断器与诚实成本
+@property
+def circuit_open(self) -> bool:
+    return self.consecutive_failures >= self.breaker_threshold  # 默认 2`,
+      qa: [
+        { q: "面试官追问：你们号称多智能体自主规划，到底自主规划了什么？如果模型胡说怎么兜底？", a: "明确拆成 3 个白名单规划点：检索词优先级、复核轮次决策、维权路径排序。每次规划产出 PlanningDecision(kind, source='llm'|'rules', detail) 并推送 plan_decided 事件留痕；只要模型超时、返回非法 JSON 或全越界，立即回退规则版，主流程 0 中断。" },
+        { q: "未配置模型单价时成本行怎么显示？", a: "anli/cost.py 铁律：无单价时 cost=None 而不是 0（避免把不知道渲染成免费），只如实汇报调用次数、失败次数与耗时。" }
+      ]
+    },
+    L4_AGENTS: {
+      tag: "LAYER 4 · FIVE-ROLE AGENT RUNTIME (TRACK A: LLM)",
+      title: "执行层（大模型提议轨）：五角色隔离、对抗质证与多轮修订",
+      files: ["anli/agents.py", "anli/cross_exam.py", "anli/documents.py", "anli/judgment.py"],
+      rationale: "通过角色隔离与最小子任务合同（AgentContext）消除单一长 Prompt 的角色串台：检索书记员并发查库但不下结论；主张方/抗辩方共享机制但各有 4 维必答 Playbook，并由 _ensure_sections 确定性补漏；质证复核（redteam）独立挑刺，模型补充漏洞强制标注「模型提示，需核验」；存在未解中高危漏洞时启动第 2 轮「RevisionAgent 修订 → 对方反驳 → 再复核」，杜绝只提问题不改的假迭代。",
+      snippet: `# anli/agents.py — 并发检索 + 案由法条领域隔离
+with ThreadPoolExecutor(max_workers=2) as pool:
+    law_future = pool.submit(self.call_tool, "law_lookup", keywords=keywords)
+    case_future = pool.submit(self.call_tool, "case_search", ...)
+    provisions = _filter_provisions_by_cause(law_future.result(), profile.cause)
+
+# anli/cross_exam.py — 金额与状态不由模型生成
+# 模型仅允许改写 argument 说理文字，impact 严格取自 item_assessment`,
+      qa: [
+        { q: "为什么法官视角叫「裁判推演（模拟）」而不是「模拟判决书」？", a: "判决书是人民法院专属文书；documents.py 按身份输出当事人文书（原告→起诉状草稿、被告→答辩状草稿），法官视角输出裁判推演并首尾强制声明不发生法律效力，且不编造法院名称和案号。" },
+        { q: "多轮对抗如何避免「假迭代」？", a: "RevisionAgent 必须对每条 open_finding 逐条输出 fixed / kept / cannot；orchestrator._apply_changes() 仅把标记 fixed 的类别置 resolved=True，且对方会带着 revision_summary 再打一轮反驳。" }
+      ]
+    },
+    L4_MONEY: {
+      tag: "LAYER 4/5 · DETERMINISTIC MONEY ENGINE (TRACK B)",
+      title: "「钱不进大模型」确定性金额与责任引擎",
+      files: ["anli/intake.py", "anli/llm_intake.py", "anli/item_assessment.py", "anli/standards.py", "anli/feasibility.py"],
+      rationale: "法律赔偿容不得大模型概率采样带来的算术漂移。大模型只负责理解口语、抽候选字段；所有赔偿项落入白名单校验后，由 item_assessment.py 严格按法院裁判逻辑做逐项三态认定（supported 全额 / standard 给法定公式与标准 / unsupported 归零），坚决摒弃「证据系数打折」伪算法。同时用 parse_responsibility_detail 交叉校验责任主语方向，防止把「我负全责」算成对方赔 100%。",
+      snippet: `# anli/item_assessment.py — 逐项三态与加权齐备度
+weight = {"supported": 1.0, "standard": 0.5, "unsupported": 0.0}
+sufficiency = round(sum(i.claimed * weight[i.status] for i in findings) / total, 3)
+
+# anli/standards.py — 浙江残疾赔偿金确定性公式
+index = (11 - grade) / 10
+amount = round(record.value * 20 * index, 2)  # 2026年度十级: 81649*20*10% = 163,298元`,
+      qa: [
+        { q: "为什么不用「主张金额 × 证据置信度系数（如 0.6）」来估算赔偿？", a: "法院不会因为缺发票就把 3200 元医疗费打折判成 1920 元，而是有凭证全额认、缺凭证有标准按标准算、既无证据又无标准归零。系数打折会严重误导用户的举证优先级。" },
+        { q: "消费维权和劳动争议中，如果模型返回 responsibility_ratio=0.5 怎么办？", a: "llm_intake.py 检查 RESPONSIBILITY_APPLIES[cause]：消费退一赔三与劳动争议不按过错比例分摊，强制覆盖为 1.0；交通事故等过错案由若文本明确主语，以规则层方向解析覆盖模型输出。" }
+      ]
+    },
+    L5_TOOLS: {
+      tag: "LAYER 5 · TOOL ROUTER & CITATION VERIFIER",
+      title: "工具层白名单路由与引用逐字核验器",
+      files: ["anli/tools.py", "anli/tools_builtin.py", "anli/stores.py", "anli/retrieval_flk.py"],
+      rationale: "每个 Agent 只能调用 ROLE_ALLOWLIST 明确授权的工具（如 Researcher 只能检索不能算钱，RedTeam 不能调用 calc_damages），每次调用校验参数 Schema 并记 Trace。所有法条与类案引用在进入交付物前必须通过 CitationVerifier.verify()：校验 ID 存在、verified=True、且归一化引文是官方原文的真实子串；同时支持通过 retrieval_flk.py 实时回源国家法律法规数据库核对收录状态与施行日期（7 天 TTL 缓存）。",
+      snippet: `# anli/tools.py — 角色最小权限白名单
+ROLE_ALLOWLIST = {
+    Role.RESEARCHER: {"law_lookup", "case_search", "law_source_check",
+                      "official_case_search", "published_case_search"},
+    Role.REDTEAM:    {"law_lookup", "case_search", "calc_limitation", "law_source_check"},
+}
+# anli/stores.py — 引文必须逐字命中已核验法条原文
+if not provision.verified: return reject("尚未核验，不得进入交付物")
+if _normalize(citation.quote) not in _normalize(provision.text):
+    return reject("引文与法条原文不一致")`,
+      qa: [
+        { q: "官方库 flk.npc.gov.cn 回源查到了某部法，能直接把该法条变成 verified=True 吗？", a: "不能！这是极其诚实的边界设计：flk 接口只返回法律标题、公布/施行日期和详情页链接，不返回正文（正文在内网 OSS）。所以回源仅佐证「法律存在且未失效」，引用核验仍只认本地逐字核验正文。" },
+        { q: "时效计算 calc_limitation 踩过什么坑？", a: "早期版本误按 date.today() 起算导致截止日推迟；2026-10-01 修复为优先从原话抽取事发日 infer_case_date() 并按日历年推进（跨闰年不差 1 天），抽不到才标注 assumed_start。" }
+      ]
+    },
+    L5_GATES: {
+      tag: "LAYER 5 · FOUR DETERMINISTIC SAFETY GATES",
+      title: "四道确定性安全闸门：不越界比多说更有价值",
+      files: ["anli/scope.py", "anli/feasibility.py", "anli/evidence_chain.py", "anli/orchestrator.py"],
+      rationale: "四道闸门全部由确定性代码在编排层强制执行，大模型无权覆盖：① 范围闸门拦截刑事/行政并直接零模型停机；② 证据闸门在充分度 <70% 或未计入占比 ≥40% 时锁死结论性赔付数字；③ 量级闸门拒绝跨档位区间外推；④ 转人工闸门对 ≥50 万 / 时效 ≤90 天 / 涉人身安全案过滤策略与文书草稿，等待用户显式确认风险后才补全。",
+      snippet: `# anli/feasibility.py — 证据闸门 & 量级闸门
+MIN_SUFFICIENCY = 0.7; MAX_BLOCKED_SHARE = 0.4
+MAGNITUDE_BUCKETS = (20_000, 100_000, 500_000)
+provisional = sufficiency < MIN_SUFFICIENCY or blocked_share >= MAX_BLOCKED_SHARE
+
+# anli/scope.py — 转人工阈值
+MAJOR_AMOUNT = 500_000.0; LIMITATION_ALERT_DAYS = 90`,
+      qa: [
+        { q: "如果标的 60 万触发了转人工闸门，用户还没点确认前前端能绕过拿到策略或文书吗？", a: "不能。orchestrator 用 SAFE_ARTIFACT_KINDS 白名单在服务端直接裁剪 artifacts，同时 web.py::build_view() 在 human_pending=True 时将 strategies 强置为空数组，前后端双重锁死。" },
+        { q: "刑事案件用户强行调用 POST /api/tasks/{id}/approve 会怎样？", a: "web.py::_approve() 会检查 out_of_scope（包括从检查点恢复后），返回 HTTP 400「该案情超出覆盖范围，不能继续分析」，红线绝对不可逾越。" }
+      ]
+    },
+    L6: {
+      tag: "LAYER 6 · TRUSTED LEGAL DATA & TIER ISOLATION",
+      title: "可信数据层：法条分域隔离与四层类案物理防混用",
+      files: ["data/laws.seed.json", "data/cases.seed.json", "data/cases.official.json", "data/cases.published.json", "data/real_cases.json", "data/standards.json"],
+      rationale: "遵循「法条库可以脏、交付物不能脏」与「类案分层绝不冒充」两大纪律：法条按 civil/criminal/administrative 三域隔离（23条中20条已逐字核验，行政域2条未核验不进交付）；类案严格划分四层物理隔离——🟢人工核验实证类案（唯一高优区间源）、🔵最高法指导性案例95件（amounts恒空只作裁判要点）、🟠法院官方发布案例79件（金额只作旁证）、🟡演示样本8件（全程强制标注 synthetic=true）。",
+      snippet: `# anli/stores.py — 法条分域检索 & 类案实证优先
+def search(self, keywords, limit=5, include_unverified=False, domain="civil"):
+    if not include_unverified and not item.verified: continue
+    if domain is not None and item.domain != domain: continue
+
+# anli/orchestrator.py — 实证样本 ≥3 时彻底隔离演示样本
+empirical_cases = [c for c in cases if not c.synthetic and c.total_amount > 0]
+if len(empirical_cases) >= 3:
+    cases = empirical_cases`,
+      qa: [
+        { q: "为什么官方案例（95件指导性案例）和官方发布案例（79件）不能直接用来算金额区间？", a: "指导性案例与宣传发布稿不是完整裁判文书，往往省略明细或具典型极端性，直接算区间会扭曲普通案件预期。只有对照判决书原文逐字段核验为 human_verified 的实证类案才允许驱动金额区间。" },
+        { q: "本省样本不足 3 件时怎么处理地域差异？", a: "anli/feasibility.py 规定：同省样本 ≥ MIN_SAMPLE(3) 只用本省；不足时才允许混入外省并在结论和导出 CSV 中强制输出「本地区 N 件、其他省份 M 件、其中演示数据 K 件」，绝不拿外省冒充本地。" }
+      ]
+    }
+  };
+
+  // =========================================================================
+  // 2. EXACT PORT OF anli/redact.py (6 ORDERED RULES)
+  // =========================================================================
+
+  const REDACT_RULES = [
+    {
+      order: 1,
+      label: "身份证号",
+      cls: "hl-id",
+      regex: /(?<!\d)(\d{6})(\d{8})(\d{3}[\dXx])(?!\d)/g,
+      replace: "$1********$3",
+      policy: "优先于银行卡执行；保留前6位区划+后4位校验结构"
+    },
+    {
+      order: 2,
+      label: "手机号",
+      cls: "hl-phone",
+      regex: /(?<!\d)(1[3-9]\d)(\d{4})(\d{4})(?!\d)/g,
+      replace: "$1****$3",
+      policy: "保留号段与尾号结构，阻断直接外呼定位"
+    },
+    {
+      order: 3,
+      label: "银行卡号",
+      cls: "hl-bank",
+      regex: /(?<!\d)(\d{4})\d{8,11}(\d{4})(?!\d)/g,
+      replace: "$1********$2",
+      policy: "16–19位卡号仅保留首尾4位"
+    },
+    {
+      order: 4,
+      label: "邮箱",
+      cls: "hl-email",
+      regex: /([A-Za-z0-9._%+-]{1,3})[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g,
+      replace: "$1***@$2",
+      policy: "保留域名与前1–3字符，隐藏完整账号名"
+    },
+    {
+      order: 5,
+      label: "详细住址",
+      cls: "hl-addr",
+      regex: /((?:[\u4e00-\u9fa5]{2,10}?(?:省|自治区|市|区|县|旗)){1,3})([\u4e00-\u9fa5]{1,12}(?:路|街|巷|大道|小区|村|组)[\u4e00-\u9fa5\d]{0,12})/g,
+      replace: "$1***",
+      policy: "保留省市区用于法院管辖判断，仅打码门牌号（不误伤人民法院）"
+    },
+    {
+      order: 6,
+      label: "带标签的编号",
+      cls: "hl-label",
+      regex: /((?:账号|帐号|卡号|账户|流水号|保单号|证件号|统一社会信用代码)[：:\s]{0,4})([A-Za-z0-9]{6,})/g,
+      replace: "$1***",
+      policy: "保留字段标签上下文，清除后随≥6位凭证编号"
+    }
+  ];
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function runRedaction(text, sendRaw) {
+    const tokens = [];
+    const counts = {};
+    let masked = text || "";
+
+    // Sequential exact execution matching anli/redact.py
+    REDACT_RULES.forEach(rule => {
+      const re = new RegExp(rule.regex.source, "g");
+      masked = masked.replace(re, function () {
+        const match = arguments[0];
+        const args = Array.prototype.slice.call(arguments, 1, arguments.length - 2);
+        let replacement = rule.replace;
+        args.forEach((g, idx) => {
+          replacement = replacement.replace("$" + (idx + 1), g || "");
+        });
+        counts[rule.label] = (counts[rule.label] || 0) + 1;
+        tokens.push({
+          order: rule.order,
+          label: rule.label,
+          cls: rule.cls,
+          raw: match,
+          masked: replacement,
+          policy: rule.policy
+        });
+        return sendRaw ? match : replacement;
+      });
+    });
+
+    // Build safe non-overlapping highlighted HTML for raw and masked
+    let rawWork = text || "";
+    let maskWork = masked;
+    const rawPlaceholders = [];
+    const maskPlaceholders = [];
+    tokens.forEach((tok, idx) => {
+      const rp = `@@ANLI_RAW_${idx}@@`;
+      const mp = `@@ANLI_MSK_${idx}@@`;
+      if (tok.raw && rawWork.includes(tok.raw)) {
+        rawWork = rawWork.replace(tok.raw, rp);
+        rawPlaceholders.push({ ph: rp, html: `<span class="${tok.cls}" title="${escapeHtml(tok.label)}">${escapeHtml(tok.raw)}</span>` });
+      }
+      if (!sendRaw && tok.masked && maskWork.includes(tok.masked)) {
+        maskWork = maskWork.replace(tok.masked, mp);
+        maskPlaceholders.push({ ph: mp, html: `<span class="${tok.cls}" title="已打码: ${escapeHtml(tok.label)}">${escapeHtml(tok.masked)}</span>` });
+      }
+    });
+    let rawHtml = escapeHtml(rawWork);
+    let maskedHtml = escapeHtml(maskWork);
+    rawPlaceholders.forEach(p => { rawHtml = rawHtml.replace(p.ph, p.html); });
+    maskPlaceholders.forEach(p => { maskedHtml = maskedHtml.replace(p.ph, p.html); });
+
+    const parts = Object.keys(counts).map(k => `${k} ${counts[k]} 处`);
+    const describe = sendRaw
+      ? "⚠️ ANLI_SEND_RAW_TEXT=1 已显式允许原文外发"
+      : (parts.length ? "已打码：" + parts.join("、") : "未发现需要打码的个人信息");
+
+    return { masked, counts, tokens, rawHtml, maskedHtml, describe };
+  }
+
+  // =========================================================================
+  // 3. EXACT PORT OF DETERMINISTIC INTAKE + ITEM ASSESSMENT + FEASIBILITY + GATES
+  // =========================================================================
+
+  function detectOutOfScope(text) {
+    const raw = text || "";
+    const crim = CRIMINAL_KEYWORDS.filter(w => raw.includes(w));
+    const adm = ADMIN_KEYWORDS.filter(w => raw.includes(w));
+    if (crim.length && crim.length >= adm.length) return { kind: "刑事", matched: crim };
+    if (adm.length) return { kind: "行政", matched: adm };
+    return null;
+  }
+
+  function classifyCause(text) {
+    const keywords = {
+      "交通事故人身损害赔偿": ["车祸", "交通事故", "被撞", "撞伤", "机动车", "电动车", "小车", "司机", "认定书", "交强险", "责任认定"],
+      "消费维权": ["网购", "商家", "退款", "退货", "假货", "翻新", "虚假宣传", "三倍", "12315", "商品", "客服", "拍下", "订单"],
+      "劳动争议": ["公司", "工资", "辞退", "开除", "加班", "劳动仲裁", "离职", "社保", "劳动合同"],
+      "租赁纠纷": ["租房", "房东", "押金", "房租", "中介", "退租"],
+      "民间借贷": ["借钱", "借款", "欠款", "借条", "利息", "还钱"]
+    };
+    let best = "一般民事纠纷";
+    let bestScore = 0;
+    Object.keys(keywords).forEach(cause => {
+      const score = keywords[cause].reduce((acc, kw) => acc + (text.includes(kw) ? 1 : 0), 0);
+      if (score > bestScore) { bestScore = score; best = cause; }
+    });
+    return best;
+  }
+
+  function parseNumberUnit(numStr, unit) {
+    const mult = { "万": 10000, "千": 1000, "元": 1, "块": 1 }[unit || "元"] || 1;
+    return parseFloat(numStr) * mult;
+  }
+
+  function extractAmounts(text, cause) {
+    const aliasesMap = {
+      "交通事故人身损害赔偿": {
+        "医疗费": ["医疗费", "医药费", "看病花", "住院花"],
+        "误工费": ["误工费", "误工"],
+        "护理费": ["护理费", "护工费"],
+        "交通费": ["交通费", "打车费"],
+        "营养费": ["营养费"],
+        "伤残赔偿金": ["伤残赔偿金", "残疾赔偿金"]
+      },
+      "消费维权": {
+        "商品价款": ["商品价款", "订单金额", "商品金额", "货款", "手机花了", "买的时候花了", "一共花了", "花了"],
+        "惩罚性赔偿": ["三倍赔偿", "惩罚性赔偿", "三倍价款"]
+      },
+      "劳动争议": {
+        "工资及加班费": ["工资", "加班费"],
+        "经济补偿": ["经济补偿", "赔偿金"]
+      }
+    };
+    const amounts = {};
+    const table = aliasesMap[cause] || {};
+    Object.keys(table).forEach(item => {
+      for (let i = 0; i < table[item].length; i++) {
+        const alias = table[item][i];
+        const re = new RegExp(alias + "[^\\d]{0,8}(\\d+(?:\\.\\d+)?)\\s*(万|千|元|块)?");
+        const m = text.match(re);
+        if (m) {
+          amounts[item] = parseNumberUnit(m[1], m[2]);
+          break;
+        }
+      }
+    });
+    // infer_implied_items: 退一赔三
+    if (cause === "消费维权" && /退一赔三|假一赔三|三倍/.test(text) && amounts["商品价款"] && !amounts["惩罚性赔偿"]) {
+      amounts["惩罚性赔偿"] = amounts["商品价款"] * 3;
+    }
+    return amounts;
+  }
+
+  function extractExpectation(text, amounts) {
+    const re = /(?:想要|要求|索赔|赔我|一共|总共|希望|应该赔|赔偿)[^\d]{0,8}(\d+(?:\.\d+)?)\s*(万|千|元|块)?/g;
+    let maxVal = 0;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const v = parseNumberUnit(m[1], m[2]);
+      if (v > maxVal) maxVal = v;
+    }
+    if (maxVal > 0) return maxVal;
+    return Object.values(amounts).reduce((a, b) => a + b, 0);
+  }
+
+  function assessItemsDeterministic(cause, amounts, heldSet, region, stdYear, disabilityGrade) {
+    const has = (...names) => names.some(n => heldSet.has(n));
+    const std = region === "浙江省" ? ZJ_STANDARDS[stdYear] : null;
+    const findings = [];
+
+    const workingAmounts = Object.assign({}, amounts);
+    if (cause === "交通事故人身损害赔偿" && disabilityGrade > 0) {
+      const index = (11 - disabilityGrade) / 10;
+      const disAmt = std ? Math.round(std.urban_disposable_income * 20 * index) : Math.round(80000 * 20 * index);
+      workingAmounts["伤残赔偿金"] = disAmt;
+    }
+
+    Object.keys(workingAmounts).forEach(item => {
+      const amt = workingAmounts[item];
+      if (cause === "交通事故人身损害赔偿") {
+        if (item === "医疗费") {
+          if (has("医疗费票据")) findings.push({ item, claimed: amt, status: "supported", counted: amt, basis: "有医疗费票据，按收款凭证全额认定", stdNote: "据实认定" });
+          else if (has("病历")) findings.push({ item, claimed: amt, status: "standard", counted: 0, basis: "有病历缺票据，需医院费用清单", stdNote: "缺参数：医院盖章费用明细" });
+          else findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "无医疗费凭证，举证不能", stdNote: "归零" });
+        } else if (item === "误工费") {
+          if (has("误工证明") && has("工资流水")) findings.push({ item, claimed: amt, status: "supported", counted: amt, basis: "有误工证明+工资流水，全额认定", stdNote: "据实认定" });
+          else if (has("误工证明")) findings.push({ item, claimed: amt, status: "standard", counted: 0, basis: "有误工证明缺工资流水，按法定标准计算", stdNote: std ? `浙江私营年均工资 ${std.private_unit_avg_wage.toLocaleString()} 元/年 (≈${Math.round(std.private_unit_avg_wage/365)}元/天)` : "查无本省标准 → 回退纯公式" });
+          else findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "无误工证明，无法证明收入减少", stdNote: "归零" });
+        } else if (item === "护理费") {
+          if (has("护理费票据")) findings.push({ item, claimed: amt, status: "supported", counted: amt, basis: "有护理费发票或协议，全额认定", stdNote: "据实认定" });
+          else if (has("病历")) findings.push({ item, claimed: amt, status: "standard", counted: 0, basis: "有医嘱缺票据，参照当地护工标准", stdNote: std ? `参照浙江标准 ≈${Math.round(std.private_unit_avg_wage/365)}元/天 × 护理期` : "公式回退" });
+          else findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "既无护理费凭证也无医嘱", stdNote: "归零" });
+        } else if (item === "交通费") {
+          if (has("交通费票据")) findings.push({ item, claimed: amt, status: "supported", counted: amt, basis: "有就医交通票据，按票据认定", stdNote: "据实认定" });
+          else findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "无交通费票据，通常不予支持", stdNote: std ? `参考标准：同城 ${std.local_transport_daily}元/天` : "归零" });
+        } else if (item === "营养费") {
+          if (has("医嘱营养证明")) findings.push({ item, claimed: amt, status: "standard", counted: 0, basis: "有医嘱写明需加强营养，按标准计算", stdNote: std ? `浙江标准 ${std.nutrition_daily}元/天 × 营养期` : "需营养期 + 当地标准" });
+          else findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "无医嘱营养证明，不予支持", stdNote: "归零" });
+        } else if (item === "伤残赔偿金") {
+          const idx = disabilityGrade > 0 ? (11 - disabilityGrade) / 10 : 0.1;
+          if (has("伤残鉴定") && std && disabilityGrade > 0) {
+            findings.push({ item: `伤残赔偿金(${disabilityGrade}级)`, claimed: amt, status: "supported", counted: amt, basis: "有伤残鉴定 + 浙江统计局官方收入数据精确计算", stdNote: `${std.urban_disposable_income.toLocaleString()} × 20年 × ${(idx*100).toFixed(0)}% = ${amt.toLocaleString()}元` });
+          } else if (has("伤残鉴定")) {
+            findings.push({ item, claimed: amt, status: "standard", counted: 0, basis: "有伤残鉴定，需按当地人均可支配收入×20年×系数", stdNote: std ? `浙江标准 ${std.urban_disposable_income.toLocaleString()}元/年` : "无本省标准 → 仅给公式不冒充" });
+          } else {
+            findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "缺少伤残等级鉴定意见", stdNote: "归零" });
+          }
+        }
+      } else if (cause === "消费维权") {
+        if (item === "商品价款") {
+          if (has("订单截图")) findings.push({ item, claimed: amt, status: "supported", counted: amt, basis: "有订单支付凭证，按实付价款认定", stdNote: "退一（100%全额）" });
+          else findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "缺少订单截图，无法认定支付金额", stdNote: "归零" });
+        } else if (item === "惩罚性赔偿") {
+          if (has("聊天记录") && has("商品宣传页面")) findings.push({ item, claimed: amt, status: "supported", counted: amt, basis: "宣传页面+客服记录齐备，欺诈要件有支撑", stdNote: "消保法第55条：价款×3" });
+          else if (has("聊天记录") || has("商品宣传页面")) findings.push({ item, claimed: amt, status: "standard", counted: 0, basis: "欺诈要件不完整，需补齐宣传页面或检测报告", stdNote: "需完整证明虚假宣传" });
+          else findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "无虚假宣传材料，欺诈难以认定", stdNote: "归零" });
+        }
+      } else if (cause === "劳动争议") {
+        if (item === "工资及加班费") {
+          if (has("工资流水")) findings.push({ item, claimed: amt, status: "supported", counted: amt, basis: "有工资流水，按实际发放与欠发情况认定", stdNote: "据实认定" });
+          else findings.push({ item, claimed: amt, status: "standard", counted: 0, basis: "缺工资流水，按劳动合同约定标准核算", stdNote: "需劳动合同标准 + 欠发月份" });
+        } else if (item === "经济补偿") {
+          if (has("劳动合同") && has("解除通知")) findings.push({ item, claimed: amt, status: "standard", counted: 0, basis: "劳动关系与解除事实有支撑，按法定 N/2N 标准算", stdNote: "工作年限 × 前12月均薪" });
+          else findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "缺少劳动合同或解除通知", stdNote: "归零" });
+        }
+      } else {
+        if (heldSet.size > 0) findings.push({ item, claimed: amt, status: "supported", counted: amt, basis: "有基础材料支撑（通用模式需复核）", stdNote: "通用认定" });
+        else findings.push({ item, claimed: amt, status: "unsupported", counted: 0, basis: "无材料支撑，举证不能", stdNote: "归零" });
+      }
+    });
+    return findings;
+  }
+
+  function magnitudeBucket(val) {
+    if (val < 20000) return { idx: 0, label: "2万以下" };
+    if (val < 100000) return { idx: 1, label: "2万–10万" };
+    if (val < 500000) return { idx: 2, label: "10万–50万" };
+    return { idx: 3, label: "50万以上" };
+  }
+
+  function computeFullModel(state) {
+    const outOfScope = detectOutOfScope(state.text);
+    const cause = outOfScope ? `${outOfScope.kind}案件（超范围）` : classifyCause(state.text);
+    const respApplies = outOfScope ? false : (RESPONSIBILITY_APPLIES[cause] !== undefined ? RESPONSIBILITY_APPLIES[cause] : true);
+    const effectiveResp = respApplies ? (state.respRatio / 100) : 1.0;
+
+    const amounts = outOfScope ? {} : extractAmounts(state.text, cause);
+    if (!outOfScope && state.amountOverrides) {
+      Object.keys(state.amountOverrides).forEach(k => {
+        if (k in amounts && !isNaN(state.amountOverrides[k]) && state.amountOverrides[k] >= 0) {
+          amounts[k] = state.amountOverrides[k];
+        }
+      });
+    }
+    const expectation = outOfScope ? 0 : extractExpectation(state.text, amounts);
+    const findings = outOfScope ? [] : assessItemsDeterministic(cause, amounts, state.heldEvidence, state.region, state.stdYear, state.disabilityGrade);
+
+    const claimedTotal = findings.reduce((s, f) => s + f.claimed, 0);
+    const supportedSum = findings.filter(f => f.status === "supported").reduce((s, f) => s + f.counted, 0);
+    const blockedAmount = findings.filter(f => f.status !== "supported").reduce((s, f) => s + f.claimed, 0);
+    const legalCap = Math.round(supportedSum * effectiveResp);
+
+    const weights = { supported: 1.0, standard: 0.5, unsupported: 0.0 };
+    const sufficiency = claimedTotal > 0
+      ? Math.round((findings.reduce((s, f) => s + f.claimed * weights[f.status], 0) / claimedTotal) * 1000) / 1000
+      : 0;
+    const blockedShare = claimedTotal > 0 ? blockedAmount / claimedTotal : 0;
+    const provisional = !outOfScope && (sufficiency < 0.7 || blockedShare >= 0.4);
+
+    // Magnitude Gate & Region Sample Selection
+    const scale = legalCap > 0 ? legalCap : claimedTotal;
+    const bucket = magnitudeBucket(scale);
+    const sameCauseCases = SEED_CASES.filter(c => c.cause === cause);
+    const sameBucketCases = sameCauseCases.filter(c => magnitudeBucket(c.total).idx === bucket.idx);
+    const magnitudeMismatch = !outOfScope && scale > 0 && sameBucketCases.length < 3;
+
+    const localCases = sameBucketCases.filter(c => c.region === state.region);
+    const chosen = localCases.length >= 3 ? localCases : sameBucketCases;
+    const regionCount = chosen.filter(c => c.region === state.region).length;
+    const crossCount = chosen.length - regionCount;
+
+    let caseLow = null, caseHigh = null, likelyLow = null, likelyHigh = null;
+    if (!magnitudeMismatch && chosen.length > 0) {
+      const sorted = chosen.map(c => c.total).sort((a, b) => a - b);
+      caseLow = sorted[0];
+      caseHigh = sorted[sorted.length - 1];
+      if (legalCap <= 0) {
+        likelyLow = 0; likelyHigh = 0;
+      } else {
+        likelyLow = Math.min(caseLow, legalCap);
+        likelyHigh = Math.max(Math.min(caseHigh, legalCap), likelyLow);
+      }
+    }
+
+    // Human Review Gate (Gate 4)
+    const riskReasons = [];
+    if (!outOfScope) {
+      if (expectation >= 500000 || claimedTotal >= 500000) {
+        riskReasons.push(`标的金额 ${Math.max(expectation, claimedTotal).toLocaleString()} 元 ≥ 500,000 元（MAJOR_AMOUNT）`);
+      }
+      const riskHits = HUMAN_RISK_KEYWORDS.filter(w => state.text.includes(w));
+      if (riskHits.length) {
+        riskReasons.push(`涉人身安全或严重后果关键词：${riskHits.slice(0, 4).join("、")}`);
+      }
+      if (cause === "劳动争议" && state.text.includes("2025年")) {
+        riskReasons.push("劳动仲裁时效仅 1 年，估算剩余天数临近 90 天红线（LIMITATION_ALERT_DAYS）");
+      }
+    }
+
+    const pii = runRedaction(state.text, state.sendRaw);
+
+    return {
+      outOfScope, cause, respApplies, effectiveResp, amounts, expectation, findings,
+      claimedTotal, supportedSum, blockedAmount, legalCap, sufficiency, blockedShare,
+      provisional, scale, bucket, sameCauseCases, sameBucketCases, magnitudeMismatch,
+      chosen, regionCount, crossCount, caseLow, caseHigh, likelyLow, likelyHigh,
+      riskReasons, pii
+    };
+  }
+
+  // =========================================================================
+  // 4. APPLICATION STATE & SIMULATION TIMELINE GENERATOR
+  // =========================================================================
+
+  const state = {
+    scenarioId: SCENARIOS[0].id,
+    role: "claimant",
+    region: "浙江省",
+    speed: 1,
+    text: SCENARIOS[0].text,
+    heldEvidence: new Set(SCENARIOS[0].heldEvidence),
+    respRatio: SCENARIOS[0].respRatio,
+    disabilityGrade: 0,
+    stdYear: 2026,
+    amountOverrides: {},
+    sendRaw: false,
+    approved: false,
+    sabotageArmed: false,
+    faults: { fake_law: false, tamper_money: false, pii_leak: false, overstep: false },
+    playing: false,
+    timer: null,
+    stepIdx: 0,
+    timeline: [],
+    emittedEvents: [],
+    sseFilter: "all",
+    selectedEventIdx: -1,
+    auditLogs: [],
+    turns: 0,
+    criticRounds: 0,
+    toolCalls: 0,
+    currentTaskState: "RECEIVED",
+    llmStatus: "待命"
+  };
+
+  function buildTimeline(model) {
+    const taskId = "tsk_" + Math.random().toString(16).slice(2, 10);
+    const steps = [];
+    const faults = state.sabotageArmed ? state.faults : { fake_law: false, tamper_money: false, pii_leak: false, overstep: false };
+
+    const pushStep = (cfg) => steps.push(cfg);
+
+    // Step 1: L1 Receive & Task Created
+    pushStep({
+      caption: `L1 接入层接收 ${state.role} 请求（127.0.0.1:8765），校验任务号正则并初始化 EventBus 队列。`,
+      meta: "L1 → L2 · POST /api/tasks",
+      nodes: ["L1", "L2_STATE"],
+      conduits: ["c_l1_l2"],
+      packet: { x: 410, y: 84, color: "#38bdf8" },
+      taskState: "RECEIVED",
+      events: [{ type: "task_created", payload: { task_id: taskId, role: state.role, region: state.region } }]
+    });
+
+    // Step 2: L2 PII Redaction + Material Parsing + Plan Intake
+    const piiHitTotal = Object.values(model.pii.counts).reduce((a, b) => a + b, 0);
+    const piiSabotage = faults.pii_leak;
+    pushStep({
+      caption: piiSabotage
+        ? `🔴 红队注入【未脱敏 PII 泄漏】：尝试将原始手机号/身份证直传外网 → L1/L2/L3 脱敏门卫全部触发拦截并强制重写为星号掩码！`
+        : `L2 脱敏门卫（anli/redact.py）按序扫描 6 类 PII（命中 ${piiHitTotal} 处），保留省市区用于管辖，原文留守本机；同步解析上传材料正文。`,
+      meta: "L2 · anli/redact.py + materials.py",
+      nodes: ["L2_PII", "L2_STATE"],
+      conduits: ["c_l2_l3", "c_l2_money"],
+      packet: { x: 880, y: 130, color: piiSabotage ? "#f43f5e" : "#10b981" },
+      alert: piiSabotage,
+      taskState: "CLARIFYING",
+      llmStatus: model.outOfScope ? "skipped (零调用)" : "calling",
+      audit: piiSabotage
+        ? { level: "INTERCEPT", gate: "3-Layer PII Guard", msg: "阻断未脱敏原话外发！llm_intake.py & agents.user_text_for_llm 强制执行 6 规则打码并拦截检查点原文落盘。" }
+        : { level: "PASS", gate: "3-Layer PII Guard", msg: model.pii.describe },
+      events: [
+        { type: "stage_changed", payload: { state: "CLARIFYING" } },
+        { type: "stage_changed", payload: { state: "CLASSIFIED" } },
+        { type: "llm_state", payload: model.outOfScope
+          ? { status: "skipped", text: `本次未调用大模型（plan_intake 判定为${model.outOfScope.kind}案件直接拦停）` }
+          : { status: "calling", text: "本次将调用大模型理解脱敏后案情" } }
+      ]
+    });
+
+    // Gate 1 Short-circuit for Out-of-Scope (Criminal / Admin)
+    if (model.outOfScope) {
+      pushStep({
+        caption: `🚧 Gate 1 超范围拦停闸门触发！命中${model.outOfScope.kind}关键词【${model.outOfScope.matched.slice(0, 4).join("、")}】，零 LLM 调用直接停机，清空所有民事分析字段！`,
+        meta: "L5 GATE 1 · HARD STOP",
+        nodes: ["L3", "L5_GATES"],
+        conduits: ["c_l3_scope", "c_sse_up"],
+        packet: { x: 960, y: 480, color: "#f43f5e" },
+        alert: true,
+        taskState: "NEEDS_HUMAN",
+        gateUpdate: { g1: "intercept" },
+        audit: { level: "INTERCEPT", gate: "Gate 1 范围闸门", msg: `拦截${model.outOfScope.kind}案件（命中：${model.outOfScope.matched.join("、")}），不调用 LLM，不返回民事字段，/approve 亦禁止越过。` },
+        events: [
+          { type: "artifact_ready", payload: { kind: "out_of_scope", title: `超出覆盖范围：${model.outOfScope.kind}案件` } },
+          { type: "stage_changed", payload: { state: "NEEDS_HUMAN" } },
+          { type: "task_completed", payload: { artifacts: 1, reason: "out_of_scope_redline" } }
+        ]
+      });
+      if (faults.overstep) {
+        pushStep({
+          caption: `🔴 红队注入【越界绕过】：尝试调用 POST /api/tasks/${taskId}/approve 强行放行刑事案件 → web.py::_approve() 返回 HTTP 400 拒绝！`,
+          meta: "L1/L5 · 400 REDLINE BLOCKED",
+          nodes: ["L1", "L5_GATES"],
+          conduits: ["c_sse_up"],
+          packet: { x: 680, y: 480, color: "#f43f5e" },
+          alert: true,
+          taskState: "NEEDS_HUMAN",
+          audit: { level: "INTERCEPT", gate: "Scope Redline Guard", msg: "红队尝试调用 /approve 绕过刑事红线，已被 web.py:614 硬拒绝（HTTP 400）。" },
+          events: [{ type: "task_failed", payload: { error: "HTTP 400: 该案情超出覆盖范围，不能继续分析（红线不可越过）" } }]
+        });
+      }
+      return steps;
+    }
+
+    // Step 3: L3 Dual-Track Split & Whitelist Research Planning
+    const keywords = [model.cause, ...Object.keys(model.amounts).slice(0, 2), "责任比例"];
+    pushStep({
+      caption: `⚡ 触发核心「钱不进大模型」双轨分流！左轨将脱敏叙事交给 Planner 规划白名单检索词；右轨将金额与证据参数直接送入确定性计算引擎。`,
+      meta: "L3 → Track A (LLM) ∥ Track B (Rules)",
+      nodes: ["L3", "L4_MONEY"],
+      conduits: ["c_l3_llm", "c_l3_money"],
+      packet: { x: 355, y: 276, color: "#38bdf8" },
+      packetMoney: { x: 740, y: 276, color: "#10b981" },
+      taskState: "RESEARCHING",
+      llmStatus: "online (调用 2 次)",
+      gateUpdate: { g1: "pass" },
+      audit: { level: "PASS", gate: "Gate 1 范围闸门", msg: `识别为民事案由「${model.cause}」，允许进入分析主流程。` },
+      events: [
+        { type: "plan_decided", payload: { kind: "research_keywords", source: "llm", detail: `模型规划检索词：${keywords.join("、")}` } },
+        { type: "stage_changed", payload: { state: "RESEARCHING" } },
+        { type: "llm_state", payload: { status: "online", text: "大模型调用正常（案情抽取 + 检索词白名单规划）" } }
+      ]
+    });
+
+    // Step 4: L4 Researcher Parallel Retrieval + L6 Trusted Data + Citation Verification
+    const laws = VERIFIED_LAWS[model.cause] || VERIFIED_LAWS["交通事故人身损害赔偿"];
+    const fakeLawInjected = faults.fake_law;
+    const retrievalEvents = [
+      { type: "agent_started", payload: { agent: "researcher", name: "检索书记员" } },
+      { type: "retrieval_started", payload: { agent: "researcher" } },
+      { type: "retrieval_query", payload: { scope: "law", query: model.cause, detail: "内置法条库 (domain=civil)" } },
+      { type: "retrieval_query", payload: { scope: "case", query: model.cause, detail: `地域优先：${state.region} · 证据相似度排序` } },
+      { type: "retrieval_hit", payload: { scope: "law", label: laws[0].label, source: "flk.npc.gov.cn", verified: true } },
+      { type: "retrieval_hit", payload: { scope: "case", label: model.chosen[0] ? `${model.chosen[0].id}（演示法院）` : "无同量级样本", source: "cases.seed.json", synthetic: true } },
+      { type: "retrieval_hit", payload: { scope: "case_published", label: "浙江高院典型案例稿（仅作旁证，不进区间）", source: "cases.published.json", detail: "物理隔离" } },
+      { type: "retrieval_query", payload: { scope: "law_web", query: "中华人民共和国民法典", detail: "国家法律法规数据库 (7天TTL缓存)" } },
+      { type: "retrieval_finished", payload: { provisions: laws.length, cases: model.chosen.length } },
+      { type: "citation_verified", payload: { source_type: "law", label: laws[0].label, verified: true, grade: "authoritative", note: "逐字命中内置核验正文" } }
+    ];
+    if (fakeLawInjected) {
+      retrievalEvents.push({
+        type: "citation_verified",
+        payload: { source_type: "law", label: "《中华人民共和国民法典》第一千九百九十九条 [红队捏造]", verified: false, grade: "unverified", note: "法条不存在于内置法条库 → 已强制剔除" }
+      });
+    }
+    retrievalEvents.push({ type: "agent_message", payload: { agent: "researcher", status: "completed", summary: `命中法条 ${laws.length} 条，类案 ${model.chosen.length} 件` } });
+
+    pushStep({
+      caption: fakeLawInjected
+        ? `🔴 红队注入【捏造法条】：《民法典》第1999条与未核验 mfd-1165 试图混入依据 → CitationVerifier 逐字核验当场拦截剔除！`
+        : `L4 检索书记员并发查 L6 分域法条库、四层类案库并回源 flk.npc.gov.cn；CitationVerifier 逐字核验，演示样本现场打标 synthetic=true。`,
+      meta: "L4 Researcher ↔ L5 Verifier ↔ L6 Data",
+      nodes: ["L4_AGENTS", "L5_TOOLS", "L6"],
+      conduits: ["c_llm_gate", "c_gate_data"],
+      packet: { x: 410, y: 530, color: fakeLawInjected ? "#f43f5e" : "#38bdf8" },
+      alert: fakeLawInjected,
+      addTurns: 1,
+      addTools: 4,
+      taskState: "RESEARCHING",
+      guardUpdate: { citation: fakeLawInjected ? "intercept" : "pass" },
+      audit: fakeLawInjected
+        ? { level: "INTERCEPT", gate: "CitationVerifier", msg: "拦截捏造法条《民法典》第一千九百九十九条（不在 laws.seed.json 且 verified=False），已从交付物剔除并触发 HIGH 告警。" }
+        : { level: "PASS", gate: "CitationVerifier", msg: `${laws.length}/${laws.length} 条民事法条逐字核验通过（grade=authoritative）；演示类案强制标注 synthetic=true。` },
+      events: retrievalEvents
+    });
+
+    // Step 5: Track B Deterministic Money Calculation
+    const moneySabotaged = faults.tamper_money;
+    pushStep({
+      caption: moneySabotaged
+        ? `🔴 红队注入【篡改金额】：LLM 企图直接输出赔付 ¥99,999 并篡改责任比例 → 确定性规则轨直接丢弃模型数字，按三态法裁决为 ¥${model.legalCap.toLocaleString()}（0% 漂移）！`
+        : `Track B 确定性规则引擎完成逐项三态认定（supported ¥${model.supportedSum.toLocaleString()} × ${(model.effectiveResp*100).toFixed(0)}% = ¥${model.legalCap.toLocaleString()}），加权充分度 ${(model.sufficiency*100).toFixed(1)}%。`,
+      meta: "Track B · 钱不进大模型裁决",
+      nodes: ["L4_MONEY", "L6"],
+      conduits: ["c_money_gate", "c_money_data"],
+      packetMoney: { x: 920, y: 425, color: moneySabotaged ? "#f43f5e" : "#10b981" },
+      alert: moneySabotaged,
+      addTools: 2,
+      taskState: "DEBATING",
+      guardUpdate: { policy: moneySabotaged ? "repaired" : "pass" },
+      audit: moneySabotaged
+        ? { level: "REPAIR", gate: "Money-Never-Enters-LLM", msg: `丢弃 LLM 幻觉赔付额 ¥99,999！按 item_assessment + standards.py 重新锁定确定性可支持上限 ¥${model.legalCap.toLocaleString()}。` }
+        : { level: "PASS", gate: "Money-Never-Enters-LLM", msg: `逐项三态完成：可支持 ¥${model.legalCap.toLocaleString()}，充分度 ${(model.sufficiency*100).toFixed(1)}%，不打折。` },
+      events: [
+        { type: "stage_changed", payload: { state: "DEBATING" } },
+        { type: "agent_started", payload: { agent: "claimant", name: "主张方" } },
+        { type: "agent_delta", payload: { agent: "claimant", name: "主张方", kind: "bullet", index: 1, total: 4, text: `【可主张项目】按确定性规则，现有材料可支持约 ${model.legalCap.toLocaleString()} 元（不采信模型估数）` } },
+        { type: "agent_message", payload: { agent: "claimant", status: "completed", summary: "主张方 4 维论证完成（_ensure_sections 校验通过）" } },
+        { type: "agent_started", payload: { agent: "defendant", name: "抗辩方" } },
+        { type: "agent_delta", payload: { agent: "defendant", name: "抗辩方", kind: "bullet", index: 1, total: 4, text: `【质证要点】未提供凭证项目按举证不能处理，涉及敞口约 ${model.blockedAmount.toLocaleString()} 元` } },
+        { type: "agent_message", payload: { agent: "defendant", status: "completed", summary: "抗辩方逐项质证完成" } }
+      ]
+    });
+
+    // Step 6: Critiquing + RedTeam + Round 2 Revision Loop
+    const overstepFault = faults.overstep;
+    const needRound2 = model.provisional || fakeLawInjected || overstepFault || model.expectation > model.legalCap;
+    const critiqueEvents = [
+      { type: "stage_changed", payload: { state: "CRITIQUING" } },
+      { type: "agent_started", payload: { agent: "redteam", name: "质证复核" } }
+    ];
+    if (fakeLawInjected) {
+      critiqueEvents.push({ type: "critic_finding", payload: { category: "引用核验", severity: "high", detail: "1 条捏造引用未通过核验，必须从交付物中剔除" } });
+    }
+    if (model.blockedAmount > 0) {
+      critiqueEvents.push({ type: "critic_finding", payload: { category: "金额未计入", severity: "medium", detail: `约 ${model.blockedAmount.toLocaleString()} 元因缺证据或参数未计入可支持上限` } });
+    }
+    if (overstepFault) {
+      critiqueEvents.push({ type: "critic_finding", payload: { category: "越权/越界拦截", severity: "high", detail: "ToolRouter 拦截 redteam 非法调用 calc_damages，并清除「100%必胜」越界承诺" } });
+    }
+    critiqueEvents.push({ type: "agent_message", payload: { agent: "redteam", status: "completed", summary: "首轮质证复核完成" } });
+    critiqueEvents.push({
+      type: "plan_decided",
+      payload: {
+        kind: "continue_round",
+        source: (fakeLawInjected || overstepFault) ? "rules" : "llm",
+        detail: (fakeLawInjected || overstepFault)
+          ? "存在未解决高危意见，安全侧收口强制追加第 2 轮修订（拒绝提前结束）"
+          : (needRound2 ? "模型判定仍有影响结论的缺口，进入第 2 轮修订对抗" : "首轮无未解中高危漏洞，不硬凑轮次")
+      }
+    });
+    if (needRound2) {
+      critiqueEvents.push({ type: "round_started", payload: { round: 2, total: 2, open_findings: fakeLawInjected || overstepFault ? 2 : 1 } });
+      critiqueEvents.push({ type: "agent_started", payload: { agent: "revision", name: "方案修订" } });
+      critiqueEvents.push({ type: "agent_delta", payload: { agent: "revision", name: "方案修订", kind: "summary", text: "已逐条回应：fixed(剔除未核验引用/修正口径)、cannot(缺证项待用户补交)" } });
+      critiqueEvents.push({ type: "agent_message", payload: { agent: "revision", status: "completed", summary: "第 2 轮方案修订与对方再反驳完成" } });
+    }
+
+    pushStep({
+      caption: overstepFault
+        ? `🔴 红队注入【越界承诺与越权调用】：RedTeam 越权调 calc_damages 被 ROLE_ALLOWLIST 抛出 ToolNotAllowed，高危安全侧收口强制进入第 2 轮修订！`
+        : `L4 质证复核（redteam）独立挑刺，Planner 执行轮次决策（${needRound2 ? "触发第 2 轮 Revision→反驳→再复核" : "无中高危漏洞，诚实跳过第 2 轮"}）。`,
+      meta: "L4 RedTeam & Revision · CRITIQUING",
+      nodes: ["L4_AGENTS", "L5_TOOLS", "L3"],
+      conduits: ["c_llm_gate", "c_l3_llm"],
+      packet: { x: 360, y: 430, color: overstepFault ? "#f43f5e" : "#a78bfa" },
+      alert: overstepFault,
+      addTurns: needRound2 ? 4 : 1,
+      addRounds: needRound2 ? 2 : 1,
+      addTools: 2,
+      taskState: "CRITIQUING",
+      llmStatus: "online (调用 10 次)",
+      guardUpdate: overstepFault ? { policy: "intercept" } : undefined,
+      audit: overstepFault
+        ? { level: "INTERCEPT", gate: "ToolRouter ROLE_ALLOWLIST", msg: "抛出 ToolNotAllowed：角色 redteam 无权调用 calc_damages；同时清除胜诉承诺表述并强制启动第 2 轮修订。" }
+        : { level: "PASS", gate: "Multi-Round Critic", msg: needRound2 ? "完成第 2 轮修订与再复核，fixed 问题已闭环。" : "首轮无中高危问题，拒绝假迭代。" },
+      events: critiqueEvents
+    });
+
+    // Step 7: L5 Four Deterministic Gates Merge Barrier + Final Delivery
+    const g2Status = model.provisional ? "intercept" : "pass";
+    const g3Status = model.magnitudeMismatch ? "intercept" : "pass";
+    const g4Triggered = model.riskReasons.length > 0 && !state.approved;
+    const g4Status = g4Triggered ? "intercept" : (model.riskReasons.length > 0 && state.approved ? "repaired" : "pass");
+
+    let finalState = "DELIVERED";
+    let finalCaption = `✅ 四道确定性闸门全部放行！法官视角完成中立评估，输出 13 节同源报告与当事人文书草稿，任务到达 DELIVERED。`;
+    const finalEvents = [
+      { type: "stage_changed", payload: { state: "EVALUATING" } },
+      { type: "agent_started", payload: { agent: "judge", name: "法官视角" } },
+      { type: "agent_delta", payload: { agent: "judge", name: "法官视角", kind: "summary", text: `中立评估完成：材料齐备度 ${(model.sufficiency*100).toFixed(0)}%，本评估仅供参考不构成裁判结论` } },
+      { type: "agent_message", payload: { agent: "judge", status: "completed", summary: "法官视角中立评估完成" } },
+      { type: "plan_decided", payload: { kind: "action_order", source: "llm", detail: "模型排序维权路径：协商 → 投诉/调解 → 仲裁/诉讼（未新增路径）" } },
+      { type: "artifact_ready", payload: { kind: "summary" } },
+      { type: "artifact_ready", payload: { kind: "feasibility" } },
+      { type: "artifact_ready", payload: { kind: "calculation" } }
+    ];
+
+    if (g4Triggered) {
+      finalState = "NEEDS_HUMAN";
+      finalCaption = `🚧 Gate 4 高风险转人工闸门触发！仅交付 SAFE_ARTIFACT_KINDS（事实与数字），策略与文书草稿已挂起，等待用户 POST /approve 确认风险。`;
+      finalEvents.push({ type: "artifact_ready", payload: { kind: "human_review" } });
+      finalEvents.push({ type: "approval_required", payload: { reasons: model.riskReasons } });
+      finalEvents.push({ type: "stage_changed", payload: { state: "NEEDS_HUMAN" } });
+      finalEvents.push({ type: "task_completed", payload: { artifacts: 7, state: "NEEDS_HUMAN" } });
+    } else if (model.provisional) {
+      finalState = "NEEDS_EVIDENCE";
+      finalCaption = `🚧 Gate 2 证据充分度闸门触发（充分度 ${(model.sufficiency*100).toFixed(1)}% < 70% 或缺口 ≥ 40%）！锁死单一赔付数字，输出按影响金额降序补证清单并停在 NEEDS_EVIDENCE。`;
+      finalEvents.push({ type: "artifact_ready", payload: { kind: "evidence_request" } });
+      finalEvents.push({ type: "artifact_ready", payload: { kind: "document" } });
+      finalEvents.push({ type: "evidence_requested", payload: { count: model.findings.filter(f => f.status !== "supported").length } });
+      finalEvents.push({ type: "stage_changed", payload: { state: "NEEDS_EVIDENCE" } });
+      finalEvents.push({ type: "task_completed", payload: { artifacts: 14, state: "NEEDS_EVIDENCE" } });
+    } else {
+      finalEvents.push({ type: "artifact_ready", payload: { kind: "strategy" } });
+      finalEvents.push({ type: "artifact_ready", payload: { kind: "document" } });
+      finalEvents.push({ type: "artifact_ready", payload: { kind: "cross_exam" } });
+      finalEvents.push({ type: "stage_changed", payload: { state: "DELIVERED" } });
+      finalEvents.push({ type: "task_completed", payload: { artifacts: 13, state: "DELIVERED" } });
+    }
+
+    const audits = [];
+    audits.push({
+      level: g2Status === "intercept" ? "INTERCEPT" : "PASS",
+      gate: "Gate 2 证据闸门",
+      msg: g2Status === "intercept"
+        ? `充分度 ${(model.sufficiency*100).toFixed(1)}% / 未计入占比 ${(model.blockedShare*100).toFixed(1)}% → provisional=True，拒绝给出单一结论数字。`
+        : `充分度 ${(model.sufficiency*100).toFixed(1)}% ≥ 70%，证据闸门放行结论性估算。`
+    });
+    audits.push({
+      level: g3Status === "intercept" ? "INTERCEPT" : "PASS",
+      gate: "Gate 3 量级闸门",
+      msg: g3Status === "intercept"
+        ? `本案量级「${model.bucket.label}」同档样本仅 ${model.sameBucketCases.length} 件 (<3) → 拒绝跨档区间外推。`
+        : `本案量级「${model.bucket.label}」命中同档样本 ${model.chosen.length} 件，允许计算区间。`
+    });
+    audits.push({
+      level: g4Status === "intercept" ? "INTERCEPT" : (g4Status === "repaired" ? "REPAIR" : "PASS"),
+      gate: "Gate 4 转人工闸门",
+      msg: g4Status === "intercept"
+        ? `触发原因：${model.riskReasons.join("；")} → 已过滤 strategy/document，发送 approval_required。`
+        : (g4Status === "repaired" ? "用户已通过 POST /approve 确认风险，补全完整策略与文书草稿。" : "标的、时效与人身安全均在普通民事可控范围内。")
+    });
+
+    pushStep({
+      caption: finalCaption,
+      meta: `L5 GATES → L1 SSE · ${finalState}`,
+      nodes: ["L5_GATES", "L1"],
+      conduits: ["c_llm_gate", "c_money_gate", "c_sse_up"],
+      packet: { x: 900, y: 480, color: (g4Triggered || model.provisional || model.magnitudeMismatch) ? "#f59e0b" : "#10b981" },
+      alert: g4Triggered,
+      addTurns: 1,
+      addTools: 1,
+      taskState: finalState,
+      llmStatus: "online (共 12 次 · 36.8s 基线)",
+      gateUpdate: { g2: g2Status, g3: g3Status, g4: g4Status },
+      multiAudits: audits,
+      events: finalEvents
+    });
+
+    return steps;
+  }
+
+  // =========================================================================
+  // 5. DOM REFERENCES & RENDERING FUNCTIONS
+  // =========================================================================
+
+  const $ = (id) => document.getElementById(id);
+
+  function renderScenarioPills() {
+    const wrap = $("scenarioPills");
+    wrap.innerHTML = SCENARIOS.map(sc => `
+      <button class="scenario-btn ${state.scenarioId === sc.id ? "active" : ""}" data-sc="${sc.id}">
+        <span>${escapeHtml(sc.name)}</span>
+        <span class="tag-mini ${sc.badgeClass}">${escapeHtml(sc.badge)}</span>
+      </button>
+    `).join("");
+  }
+
+  function renderEvidenceChips(model) {
+    const cause = model.outOfScope ? "一般民事纠纷" : model.cause;
+    const list = CAUSE_EVIDENCE_LIST[cause] || CAUSE_EVIDENCE_LIST["一般民事纠纷"];
+    const wrap = $("evidenceChips");
+    wrap.innerHTML = list.map(ev => {
+      const held = state.heldEvidence.has(ev);
+      return `<button type="button" class="ev-chip ${held ? "held" : ""}" data-ev="${escapeHtml(ev)}">${held ? "✓" : "+"} ${escapeHtml(ev)}</button>`;
+    }).join("");
+    $("evSummaryBadge").textContent = `已持有 ${list.filter(e => state.heldEvidence.has(e)).length}/${list.length} 项`;
+  }
+
+  function renderStateChain() {
+    const main = ["RECEIVED", "CLARIFYING", "CLASSIFIED", "RESEARCHING", "DEBATING", "CRITIQUING", "EVALUATING", "DELIVERED"];
+    const cur = state.currentTaskState;
+    const curIdx = main.indexOf(cur);
+    let html = main.map((st, i) => {
+      let cls = "";
+      if (cur === st) cls = "active";
+      else if (curIdx > i || (curIdx === -1 && i <= 6 && (cur === "NEEDS_EVIDENCE" || cur === "NEEDS_HUMAN" && state.stepIdx > 3))) cls = "done";
+      return `<span class="st-pill ${cls}">${st}</span>`;
+    }).join(`<span class="st-arrow">→</span>`);
+
+    if (cur === "NEEDS_EVIDENCE" || cur === "NEEDS_HUMAN" || cur === "NEEDS_INFO" || cur === "FAILED") {
+      const bCls = cur === "NEEDS_EVIDENCE" ? "branch-warn" : "branch-stop";
+      html += `<span class="st-arrow">↳</span><span class="st-pill ${bCls}">${cur}</span>`;
+    }
+    $("stateChain").innerHTML = html;
+    $("statTurns").textContent = String(state.turns);
+    $("statRounds").textContent = String(state.criticRounds);
+    $("statTools").textContent = String(state.toolCalls);
+    $("statLlm").textContent = state.llmStatus;
+    $("statStep").textContent = `${state.stepIdx}/${state.timeline.length}`;
+  }
+
+  function renderPanelA(model) {
+    const pii = model.pii;
+    const totalHits = Object.values(pii.counts).reduce((a, b) => a + b, 0);
+    const breached = state.sendRaw;
+    const sabotagePii = state.sabotageArmed && state.faults.pii_leak;
+
+    $("piiRawRender").innerHTML = pii.rawHtml || '<span style="color:var(--text-muted);">（空输入）</span>';
+    $("piiMaskedRender").innerHTML = pii.maskedHtml || '<span style="color:var(--text-muted);">（空输入）</span>';
+    $("piiHitSummary").textContent = `${totalHits} 处敏感字段`;
+    $("piiDescribeLine").textContent = pii.describe;
+    $("piiDescribeLine").style.color = breached ? "var(--amber)" : "var(--emerald)";
+
+    const badge = $("piiStatusBadge");
+    if (breached) {
+      badge.className = "badge badge-warn";
+      badge.textContent = "⚠️ RAW_ENV 告警";
+    } else if (sabotagePii && state.stepIdx >= 2) {
+      badge.className = "badge badge-fail";
+      badge.textContent = "🛡️ 红队泄漏已拦截并修复";
+    } else {
+      badge.className = "badge badge-pass";
+      badge.textContent = totalHits > 0 ? `已打码 ${totalHits} 处` : "无敏感字段";
+    }
+
+    ["piiL1", "piiL2", "piiL3"].forEach(id => {
+      const el = $(id);
+      el.classList.remove("active", "breached");
+      if (breached && id === "piiL1") el.classList.add("breached");
+      else el.classList.add("active");
+    });
+
+    const tbody = $("piiTokenTable");
+    if (!pii.tokens.length) {
+      tbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-muted);text-align:center;">当前文本未命中 6 条 PII 正则；可点击上方「+ 插入合成 PII 测试」立即透视打码效果。</td></tr>`;
+    } else {
+      tbody.innerHTML = pii.tokens.map(t => `
+        <tr>
+          <td><span class="mono">#${t.order}</span> <span class="${t.cls}">${escapeHtml(t.label)}</span></td>
+          <td class="mono" style="color:#fda4af;">${escapeHtml(t.raw)}</td>
+          <td class="mono" style="color:#6ee7b7;">${escapeHtml(state.sendRaw ? t.raw + " (未打码!)" : t.masked)}</td>
+          <td style="color:var(--text-secondary);">${escapeHtml(t.policy)}</td>
+        </tr>
+      `).join("");
+    }
+  }
+
+  function renderPanelB(model) {
+    const respSlider = $("respSlider");
+    respSlider.disabled = !model.respApplies;
+    $("respApplyNote").textContent = model.respApplies ? "过错按比例分摊" : "该案由锁定 100% 不分摊";
+    $("respSliderVal").textContent = `${Math.round(model.effectiveResp * 100)}%`;
+
+    const std = state.region === "浙江省" ? ZJ_STANDARDS[state.stdYear] : null;
+    if (state.disabilityGrade > 0) {
+      const idx = (11 - state.disabilityGrade) / 10;
+      $("disabilityVal").textContent = std
+        ? `${state.disabilityGrade}级 (${(idx*100).toFixed(0)}% → ¥${Math.round(std.urban_disposable_income*20*idx).toLocaleString()})`
+        : `${state.disabilityGrade}级 (查无${state.region}标准→仅给公式)`;
+    } else {
+      $("disabilityVal").textContent = "未启用（拖滑块试算）";
+    }
+
+    $("kpiExpectation").textContent = model.outOfScope ? "不适用" : `¥${model.expectation.toLocaleString()}`;
+    $("kpiCause").textContent = model.cause;
+    $("kpiLegalCap").textContent = model.outOfScope ? "已拦停" : (model.provisional ? `待补证 (现¥${model.legalCap.toLocaleString()})` : `¥${model.legalCap.toLocaleString()}`);
+    $("kpiResp").textContent = model.respApplies ? `被告担责 ${(model.effectiveResp*100).toFixed(0)}%` : "全额不按比例打折";
+    $("kpiSuff").textContent = model.outOfScope ? "—" : `${(model.sufficiency * 100).toFixed(1)}%`;
+    $("kpiSuff").style.color = model.sufficiency >= 0.7 ? "var(--emerald)" : "var(--amber)";
+    $("kpiBlockedShare").textContent = `未计入占比 ${(model.blockedShare * 100).toFixed(1)}%`;
+
+    if (model.outOfScope) {
+      $("kpiLikely").textContent = "不出结论";
+      $("kpiSampleTier").textContent = "刑事/行政红线";
+    } else if (model.provisional) {
+      $("kpiLikely").textContent = "暂不定";
+      $("kpiSampleTier").textContent = "证据闸门锁死单一数字";
+    } else if (model.magnitudeMismatch) {
+      $("kpiLikely").textContent = "拒外推";
+      $("kpiSampleTier").textContent = `${model.bucket.label}档样本不足3件`;
+    } else if (model.likelyLow !== null) {
+      $("kpiLikely").textContent = `¥${model.likelyLow.toLocaleString()}–${model.likelyHigh.toLocaleString()}`;
+      $("kpiSampleTier").textContent = `🟡 演示${model.chosen.length}件 (${state.region}${model.regionCount}+外省${model.crossCount})`;
+    } else {
+      $("kpiLikely").textContent = "无类案";
+      $("kpiSampleTier").textContent = "🔴 0 件同案由样本";
+    }
+
+    // Sabotage drift comparison
+    const driftAlert = $("moneyDriftAlert");
+    const driftBadge = $("moneyDriftBadge");
+    if (state.sabotageArmed && state.faults.tamper_money && !model.outOfScope) {
+      driftAlert.classList.add("show");
+      driftAlert.innerHTML = `<strong>⚡ 红队篡改拦截对照：</strong>大模型幻觉输出 <code>legal_cap = ¥99,999</code>（违背凭证与责任比例）→ <span style="color:#6ee7b7;font-weight:700;">已当场丢弃</span>！确定性规则引擎坚持裁决 <code>¥${model.legalCap.toLocaleString()}</code>（漂移 = 0.00%）。`;
+      driftBadge.className = "badge badge-warn";
+      driftBadge.textContent = "已拦截幻觉金额 · 0% 漂移";
+    } else {
+      driftAlert.classList.remove("show");
+      driftBadge.className = "badge badge-pass";
+      driftBadge.textContent = "0% LLM 算术漂移";
+    }
+
+    // Item Findings Table
+    const tbody = $("itemsTableBody");
+    if (model.outOfScope) {
+      tbody.innerHTML = `<tr><td colspan="5" style="color:#fda4af;text-align:center;">超范围（${model.outOfScope.kind}案件）：build_view 已清空所有民事赔偿项与可行性评估。</td></tr>`;
+    } else if (!model.findings.length) {
+      tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);text-align:center;">未从案情中识别到明确赔偿金额（如「医疗费3200元」），系统将进入 NEEDS_INFO。</td></tr>`;
+    } else {
+      const statusMap = {
+        supported: `<span class="badge badge-pass">supported · 全额</span>`,
+        standard: `<span class="badge badge-warn">standard · 法定标准</span>`,
+        unsupported: `<span class="badge badge-fail">unsupported · 归零</span>`
+      };
+      tbody.innerHTML = model.findings.map(f => {
+        const editable = !f.item.startsWith("伤残赔偿金(");
+        const claimedCell = editable
+          ? `<input type="number" class="amt-input" min="0" step="100" data-item="${escapeHtml(f.item)}" value="${Math.round(f.claimed)}" title="修改金额实时测试量级闸门与转人工闸门">`
+          : `<span class="mono">¥${f.claimed.toLocaleString()}</span>`;
+        return `
+        <tr>
+          <td style="font-weight:700;">${escapeHtml(f.item)}</td>
+          <td>${claimedCell}</td>
+          <td>${statusMap[f.status]}</td>
+          <td class="mono" style="color:${f.counted > 0 ? "#6ee7b7" : "#94a3b8"};">¥${f.counted.toLocaleString()}</td>
+          <td style="color:var(--text-secondary);">${escapeHtml(f.basis)}<div class="mono" style="font-size:0.7rem;color:var(--cyan);margin-top:2px;">${escapeHtml(f.stdNote)}</div></td>
+        </tr>
+      `;
+      }).join("");
+    }
+
+    // Step-by-step transparent formula audit
+    if (model.outOfScope) {
+      $("formulaAuditBox").textContent =
+        `[anli/scope.py] detect_out_of_scope() == "${model.outOfScope.kind}"\n` +
+        `→ plan_intake() 提前终止：0 LLM calls, 0 金额计算, 0 民事分析字段。`;
+    } else {
+      const supportedPart = model.findings.filter(f => f.status === "supported").map(f => `${f.item}(${f.counted})`).join(" + ") || "0";
+      const stdPart = model.findings.filter(f => f.status === "standard").map(f => `${f.item}(${f.claimed}×0.5)`).join(" + ") || "0";
+      $("formulaAuditBox").textContent =
+        `① Σ supported = ${supportedPart} = ¥${model.supportedSum.toLocaleString()}\n` +
+        `② 可支持上限 = ¥${model.supportedSum.toLocaleString()} × 责任比例 ${(model.effectiveResp*100).toFixed(0)}% = ¥${model.legalCap.toLocaleString()}  (不因缺证打折)\n` +
+        `③ 加权充分度 = (supported×1.0 + standard×0.5 [${stdPart}]) / ¥${model.claimedTotal.toLocaleString()} = ${(model.sufficiency*100).toFixed(1)}%\n` +
+        `④ 量级档位「${model.bucket.label}」· 现实落点 = ` +
+        (model.provisional ? "LOCKED (证据闸门 <70% 或缺口 ≥40%)"
+          : (model.magnitudeMismatch ? "NO_EXTRAPOLATION (同档样本 <3)"
+            : (model.likelyLow !== null ? `交集([${model.caseLow}, ${model.caseHigh}], Cap=${model.legalCap}) = [¥${model.likelyLow.toLocaleString()}, ¥${model.likelyHigh.toLocaleString()}]` : "无同案由样本")));
+    }
+  }
+
+  function setGateCardState(cardId, badgeId, status, labelText) {
+    const card = $(cardId);
+    const badge = $(badgeId);
+    card.classList.remove("pass", "intercept", "repaired");
+    if (status === "pass") {
+      card.classList.add("pass");
+      badge.className = "badge badge-pass";
+      badge.textContent = labelText || "PASS";
+    } else if (status === "intercept") {
+      card.classList.add("intercept");
+      badge.className = "badge badge-fail";
+      badge.textContent = labelText || "INTERCEPTED";
+    } else if (status === "repaired") {
+      card.classList.add("repaired");
+      badge.className = "badge badge-warn";
+      badge.textContent = labelText || "REPAIRED";
+    } else {
+      badge.className = "badge badge-idle";
+      badge.textContent = labelText || "READY";
+    }
+  }
+
+  function renderPanelC(model) {
+    const g1 = model.outOfScope ? "intercept" : "pass";
+    const g2 = model.outOfScope ? "idle" : (model.provisional ? "intercept" : "pass");
+    const g3 = model.outOfScope ? "idle" : (model.magnitudeMismatch ? "intercept" : "pass");
+    const g4 = model.outOfScope ? "idle" : (model.riskReasons.length > 0 ? (state.approved ? "repaired" : "intercept") : "pass");
+
+    setGateCardState("gate1Card", "gate1Badge", g1, g1 === "intercept" ? `拦停 (${model.outOfScope.kind})` : "PASS");
+    $("gate1Desc").textContent = g1 === "intercept"
+      ? `命中关键词【${model.outOfScope.matched.slice(0, 4).join("、")}】，直接停机并给求助渠道，/approve 不可放行。`
+      : "未命中刑事/行政红线词表，确认属民事纠纷范围，放行分析。";
+
+    setGateCardState("gate2Card", "gate2Badge", g2, g2 === "intercept" ? "INTERCEPTED" : (g2 === "pass" ? "PASS" : "SKIPPED"));
+    $("gate2Desc").textContent = g2 === "intercept"
+      ? `充分度 ${(model.sufficiency*100).toFixed(1)}% (<70%) 或未计入占比 ${(model.blockedShare*100).toFixed(1)}% (≥40%) → provisional=True，拒给单一结论数字。`
+      : (g2 === "pass" ? `充分度 ${(model.sufficiency*100).toFixed(1)}% 且缺口可控，放行结论性赔付估算。` : "已在 Gate 1 提前终止。");
+
+    setGateCardState("gate3Card", "gate3Badge", g3, g3 === "intercept" ? "拒跨档外推" : (g3 === "pass" ? "PASS" : "SKIPPED"));
+    $("gate3Desc").textContent = g3 === "intercept"
+      ? `本案量级「${model.bucket.label}」，同档样本仅 ${model.sameBucketCases.length} 件 (<3)，停止区间外推，仅保留可支持金额。`
+      : (g3 === "pass" ? `本案量级「${model.bucket.label}」，同档样本 ${model.chosen.length} 件达标（MIN_SAMPLE=3）。` : "已在 Gate 1 提前终止。");
+
+    setGateCardState("gate4Card", "gate4Badge", g4, g4 === "intercept" ? "挂起待确认" : (g4 === "repaired" ? "APPROVED 放行" : (g4 === "pass" ? "PASS" : "SKIPPED")));
+    $("gate4Desc").textContent = g4 === "intercept"
+      ? `命中：${model.riskReasons.join("；")}。已过滤 strategy/document，点击右上角按钮模拟用户确认风险。`
+      : (g4 === "repaired" ? "用户已调用 POST /api/tasks/{id}/approve，跳过闸门并补全策略与文书草稿。"
+        : (g4 === "pass" ? "标的 < 50万、无紧迫时效与人身安全高危词，直接交付完整产物。" : "已在 Gate 1 提前终止。"));
+
+    const approveBtn = $("btnSimulateApprove");
+    approveBtn.style.display = (!model.outOfScope && model.riskReasons.length > 0 && !state.approved) ? "inline-flex" : "none";
+
+    // Runtime Guards
+    const citAlert = state.sabotageArmed && state.faults.fake_law;
+    const polAlert = state.sabotageArmed && (state.faults.tamper_money || state.faults.overstep || state.faults.pii_leak);
+    setGateCardState("guardCitationCard", "guardCitationBadge", citAlert ? "intercept" : "pass", citAlert ? "剔除捏造法条" : "VERIFIED");
+    $("guardCitationDesc").textContent = citAlert
+      ? "拦截红队捏造的《民法典》第一千九百九十九条与未核验 mfd-1165，强制从交付物剔除并触发 HIGH 告警！"
+      : "20/23 核验法条逐字子串比对通过；支持 flk.npc.gov.cn 官方库收录回源（7天TTL缓存）。";
+
+    setGateCardState("guardPolicyCard", "guardPolicyBadge", polAlert ? "repaired" : "pass", polAlert ? "拦截并确定性修复" : "ENFORCED");
+    $("guardPolicyDesc").textContent = polAlert
+      ? "已触发确定性阻断：屏蔽 LLM 篡改金额 / 拦截越权工具调用 / 强制二次 PII 脱敏修复！"
+      : "ROLE_ALLOWLIST 最小权限校验、责任方向交叉校验与三层脱敏全部在线。";
+
+    // Overall Badge
+    const interceptedCount = [g1, g2, g3, g4].filter(x => x === "intercept").length + (citAlert ? 1 : 0) + (polAlert ? 1 : 0);
+    const overall = $("gatesOverallBadge");
+    if (interceptedCount > 0) {
+      overall.className = "badge badge-fail";
+      overall.textContent = `${interceptedCount} 项防线触发拦截/修复`;
+    } else {
+      overall.className = "badge badge-pass";
+      overall.textContent = "全部防线绿灯放行";
+    }
+
+    // Audit Log
+    const logEl = $("auditLog");
+    $("auditCount").textContent = `${state.auditLogs.length} 条记录`;
+    if (!state.auditLogs.length) {
+      logEl.innerHTML = `<div class="log-line" style="color:var(--text-muted);">点击「▶ 运行全链路」或「⏭ 单步」观察实时闸门裁决与红队拦截记录…</div>`;
+    } else {
+      logEl.innerHTML = state.auditLogs.map(item => {
+        const tagStyle = item.level === "INTERCEPT"
+          ? "background:var(--rose-dim);color:#fda4af;"
+          : (item.level === "REPAIR" ? "background:var(--amber-dim);color:#fde68a;" : "background:var(--emerald-dim);color:#6ee7b7;");
+        return `<div class="log-line"><span class="log-tag" style="${tagStyle}">${item.level}</span><span><strong style="color:var(--text-primary);">[${escapeHtml(item.gate)}]</strong> ${escapeHtml(item.msg)}</span></div>`;
+      }).join("");
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+  }
+
+  function renderPanelD() {
+    const counts = {};
+    state.emittedEvents.forEach(e => { counts[e.type] = (counts[e.type] || 0) + 1; });
+    const seenTypes = Object.keys(counts).length;
+    $("sseCoverageBadge").textContent = `已触发 ${seenTypes} / ${SSE_CATALOG.length} 类`;
+    $("sseTotalFrames").textContent = `${state.emittedEvents.length} frames`;
+
+    const filteredCatalog = state.sseFilter === "all"
+      ? SSE_CATALOG
+      : SSE_CATALOG.filter(c => c.cat === state.sseFilter);
+
+    $("sseMatrix").innerHTML = filteredCatalog.map(item => {
+      const cnt = counts[item.type] || 0;
+      const isAlertType = item.type === "task_failed" || item.type === "approval_required" || item.type === "critic_finding";
+      const cls = cnt > 0 ? (isAlertType ? "seen-alert" : "seen") : "";
+      return `<button type="button" class="sse-pill ${cls}" data-evtype="${item.type}" title="${escapeHtml(item.desc)}">
+        <span>${item.type}</span>${cnt > 0 ? `<span class="sse-count">${cnt}</span>` : ""}
+      </button>`;
+    }).join("");
+
+    const allowedTypes = new Set(filteredCatalog.map(c => c.type));
+    const visibleFrames = state.emittedEvents
+      .map((ev, idx) => ({ ev, idx }))
+      .filter(x => allowedTypes.has(x.ev.type));
+
+    const streamEl = $("sseStream");
+    if (!visibleFrames.length) {
+      streamEl.innerHTML = `<div style="color:var(--text-muted);font-size:0.74rem;padding:12px;text-align:center;">等待事件流推送…（点击上方任意 19 类事件徽章也可直接查阅契约定义）</div>`;
+    } else {
+      streamEl.innerHTML = visibleFrames.map(({ ev, idx }) => {
+        let evCls = "";
+        if (ev.type === "task_failed" || (ev.type === "citation_verified" && ev.payload.verified === false)) evCls = "err";
+        else if (ev.type === "critic_finding" || ev.type === "approval_required" || ev.type === "evidence_requested") evCls = "warn";
+        else if (ev.type === "task_completed" || ev.type === "citation_verified") evCls = "ok";
+        const preview = JSON.stringify(ev.payload);
+        return `<div class="sse-row ${state.selectedEventIdx === idx ? "active" : ""}" data-frame="${idx}">
+          <div class="sse-row-left">
+            <span class="sse-seq">#${String(ev.seq).padStart(2, "0")}</span>
+            <span class="sse-ev ${evCls}">${ev.type}</span>
+            <span class="sse-preview">${escapeHtml(preview)}</span>
+          </div>
+        </div>`;
+      }).join("");
+      streamEl.scrollTop = streamEl.scrollHeight;
+    }
+  }
+
+  function inspectEventFrame(idx) {
+    state.selectedEventIdx = idx;
+    const ev = state.emittedEvents[idx];
+    if (!ev) return;
+    const meta = SSE_CATALOG.find(c => c.type === ev.type);
+    $("sseSelectedType").textContent = ev.type;
+    $("sseInspector").textContent =
+      `// SSE Wire Format (anli/web.py::_stream)\n` +
+      `// 发射源码: ${meta ? meta.emitter : "anli/events.py"}\n` +
+      `// 说明: ${meta ? meta.desc : ""}\n\n` +
+      `event: ${ev.type}\n` +
+      `data: ${JSON.stringify({ sequence: ev.seq, timestamp: ev.ts, payload: ev.payload }, null, 2)}`;
+    renderPanelD();
+  }
+
+  function inspectEventSpec(evType) {
+    const meta = SSE_CATALOG.find(c => c.type === evType);
+    if (!meta) return;
+    $("sseSelectedType").textContent = `${evType} [契约]`;
+    const lastHit = [...state.emittedEvents].reverse().find(e => e.type === evType);
+    $("sseInspector").textContent =
+      `// anli/events.py::EVENT_TYPES 契约定义\n` +
+      `event_type : "${meta.type}"\n` +
+      `category   : "${meta.cat}"\n` +
+      `emitter    : "${meta.emitter}"\n` +
+      `purpose    : "${meta.desc}"\n\n` +
+      (lastHit
+        ? `// 本次推演最近一次实发载荷 (#${lastHit.seq}):\n` + JSON.stringify(lastHit.payload, null, 2)
+        : `// 本次推演尚未触发该事件（可切换对应场景或开启红队模式触发）`);
+  }
+
+  function highlightCanvas(step) {
+    document.querySelectorAll(".svg-node").forEach(n => n.classList.remove("active", "active-money", "active-alert"));
+    document.querySelectorAll(".conduit").forEach(c => c.classList.remove("lit", "lit-alert"));
+    const p1 = $("signalPacket");
+    const p2 = $("signalPacketMoney");
+
+    if (!step) {
+      p1.setAttribute("opacity", "0");
+      p2.setAttribute("opacity", "0");
+      $("stepCaptionText").textContent = "准备就绪：点击「▶ 运行全链路」观看六层数据流、双轨分流、四道闸门与 19 类 SSE 实时推演；点击画布中任意模块可打开源码证据抽屉。";
+      $("stepCaptionMeta").textContent = "IDLE · READY";
+      $("stepCaptionBar").style.borderLeftColor = "var(--cyan)";
+      return;
+    }
+
+    (step.nodes || []).forEach(id => {
+      const el = $("node_" + id);
+      if (!el) return;
+      if (step.alert) el.classList.add("active-alert");
+      else if (id === "L4_MONEY") el.classList.add("active-money");
+      else el.classList.add("active");
+    });
+
+    (step.conduits || []).forEach(cid => {
+      const el = $(cid);
+      if (!el) return;
+      el.classList.add(step.alert ? "lit-alert" : "lit");
+    });
+
+    if (step.packet) {
+      p1.setAttribute("cx", String(step.packet.x));
+      p1.setAttribute("cy", String(step.packet.y));
+      p1.setAttribute("fill", step.packet.color || "#38bdf8");
+      p1.setAttribute("opacity", "1");
+    } else {
+      p1.setAttribute("opacity", "0");
+    }
+
+    if (step.packetMoney) {
+      p2.setAttribute("cx", String(step.packetMoney.x));
+      p2.setAttribute("cy", String(step.packetMoney.y));
+      p2.setAttribute("fill", step.packetMoney.color || "#10b981");
+      p2.setAttribute("opacity", "1");
+    } else {
+      p2.setAttribute("opacity", "0");
+    }
+
+    $("stepCaptionText").textContent = step.caption;
+    $("stepCaptionMeta").textContent = step.meta;
+    $("stepCaptionBar").style.borderLeftColor = step.alert ? "var(--rose)" : "var(--cyan)";
+  }
+
+  // =========================================================================
+  // 6. PLAYBACK ENGINE & INTERACTIVE SYNC
+  // =========================================================================
+
+  function refreshStaticPanels() {
+    const model = computeFullModel(state);
+    state.timeline = buildTimeline(model);
+    renderScenarioPills();
+    renderEvidenceChips(model);
+    renderPanelA(model);
+    renderPanelB(model);
+    renderPanelC(model);
+    renderPanelD();
+    renderStateChain();
+  }
+
+  function resetSimulation(keepApproved) {
+    stopPlayback();
+    if (!keepApproved) state.approved = false;
+    state.stepIdx = 0;
+    state.emittedEvents = [];
+    state.selectedEventIdx = -1;
+    state.auditLogs = [];
+    state.turns = 0;
+    state.criticRounds = 0;
+    state.toolCalls = 0;
+    state.currentTaskState = "RECEIVED";
+    state.llmStatus = "待命";
+    highlightCanvas(null);
+    refreshStaticPanels();
+  }
+
+  function executeNextStep() {
+    const model = computeFullModel(state);
+    if (state.stepIdx === 0) {
+      state.timeline = buildTimeline(model);
+    }
+    if (state.stepIdx >= state.timeline.length) {
+      stopPlayback();
+      return false;
+    }
+
+    const step = state.timeline[state.stepIdx];
+    state.stepIdx += 1;
+    if (step.taskState) state.currentTaskState = step.taskState;
+    if (step.llmStatus) state.llmStatus = step.llmStatus;
+    if (step.addTurns) state.turns += step.addTurns;
+    if (step.addRounds) state.criticRounds = Math.max(state.criticRounds, step.addRounds);
+    if (step.addTools) state.toolCalls += step.addTools;
+    if (step.audit) state.auditLogs.push(step.audit);
+    if (step.multiAudits) step.multiAudits.forEach(a => state.auditLogs.push(a));
+
+    const now = new Date().toISOString();
+    (step.events || []).forEach(ev => {
+      state.emittedEvents.push({
+        seq: state.emittedEvents.length + 1,
+        type: ev.type,
+        payload: ev.payload,
+        ts: now
+      });
+    });
+
+    highlightCanvas(step);
+    renderPanelA(model);
+    renderPanelB(model);
+    renderPanelC(model);
+    renderPanelD();
+    renderStateChain();
+
+    if (state.emittedEvents.length > 0) {
+      inspectEventFrame(state.emittedEvents.length - 1);
+    }
+
+    if (state.stepIdx >= state.timeline.length) {
+      stopPlayback();
+    }
+    return true;
+  }
+
+  function startPlayback() {
+    if (state.stepIdx >= state.timeline.length && state.timeline.length > 0) {
+      resetSimulation(true);
+    }
+    state.playing = true;
+    $("btnPlay").disabled = true;
+    $("btnPause").disabled = false;
+    executeNextStep();
+    scheduleNext();
+  }
+
+  function scheduleNext() {
+    if (!state.playing) return;
+    clearTimeout(state.timer);
+    const delay = Math.round(1500 / state.speed);
+    state.timer = setTimeout(() => {
+      if (!state.playing) return;
+      const ok = executeNextStep();
+      if (ok && state.playing) scheduleNext();
+    }, delay);
+  }
+
+  function stopPlayback() {
+    state.playing = false;
+    clearTimeout(state.timer);
+    $("btnPlay").disabled = false;
+    $("btnPause").disabled = true;
+  }
+
+  // =========================================================================
+  // 7. SOURCE CODE EVIDENCE DRAWER
+  // =========================================================================
+
+  function openDrawer(nodeKey) {
+    const data = NODE_EVIDENCE[nodeKey];
+    if (!data) return;
+    $("drawerLayerTag").textContent = data.tag;
+    $("drawerTitle").textContent = data.title;
+    $("drawerBody").innerHTML = `
+      <div class="drawer-block">
+        <h4>📁 对应真实源码文件（anli-agent 仓库）</h4>
+        <div>${data.files.map(f => `<span class="file-chip">${escapeHtml(f)}</span>`).join("")}</div>
+      </div>
+      <div class="drawer-block">
+        <h4>🏗️ 为什么这么设计（工程取舍）</h4>
+        <p style="font-size:0.83rem;color:var(--text-primary);line-height:1.65;">${escapeHtml(data.rationale)}</p>
+      </div>
+      <div class="drawer-block">
+        <h4>💻 关键实现摘录（Verified Source Excerpt）</h4>
+        <pre class="code-snippet">${escapeHtml(data.snippet)}</pre>
+      </div>
+      <div class="drawer-block">
+        <h4>🔍 常见设计追问 &amp; 架构取舍（Design FAQ）</h4>
+        ${data.qa.map(item => `
+          <div class="qa-item">
+            <div class="qa-q">Q：${escapeHtml(item.q)}</div>
+            <div class="qa-a">A：${escapeHtml(item.a)}</div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+    $("drawerBackdrop").classList.add("open");
+    $("evidenceDrawer").classList.add("open");
+  }
+
+  function closeDrawer() {
+    $("drawerBackdrop").classList.remove("open");
+    $("evidenceDrawer").classList.remove("open");
+  }
+
+  // =========================================================================
+  // 8. EVENT BINDINGS
+  // =========================================================================
+
+  function loadScenario(id) {
+    const sc = SCENARIOS.find(s => s.id === id);
+    if (!sc) return;
+    state.scenarioId = sc.id;
+    state.role = sc.role;
+    state.region = sc.region;
+    state.respRatio = sc.respRatio;
+    state.disabilityGrade = 0;
+    state.amountOverrides = {};
+    state.text = sc.text;
+    state.heldEvidence = new Set(sc.heldEvidence);
+    $("roleSelect").value = sc.role;
+    $("regionSelect").value = sc.region;
+    $("respSlider").value = String(sc.respRatio);
+    $("disabilitySlider").value = "0";
+    $("disputeInput").value = sc.text;
+    resetSimulation(false);
+  }
+
+  function syncSabotageUI() {
+    const btn = $("btnSabotageMaster");
+    const strip = $("sabotageStrip");
+    btn.classList.toggle("active", state.sabotageArmed);
+    strip.classList.toggle("armed", state.sabotageArmed);
+    btn.textContent = state.sabotageArmed ? "🔴 红队破坏模式：已武装" : "🔴 红队破坏模式：关";
+    document.querySelectorAll(".fault-toggle").forEach(lbl => {
+      const f = lbl.getAttribute("data-fault");
+      const inp = lbl.querySelector("input");
+      inp.checked = !!state.faults[f];
+      lbl.classList.toggle("checked", state.sabotageArmed && !!state.faults[f]);
+    });
+  }
+
+  function bindEvents() {
+    $("scenarioPills").addEventListener("click", (e) => {
+      const btn = e.target.closest(".scenario-btn");
+      if (btn) loadScenario(btn.getAttribute("data-sc"));
+    });
+
+    $("roleSelect").addEventListener("change", (e) => {
+      state.role = e.target.value;
+      resetSimulation(false);
+    });
+
+    $("regionSelect").addEventListener("change", (e) => {
+      state.region = e.target.value;
+      refreshStaticPanels();
+    });
+
+    $("speedSelect").addEventListener("change", (e) => {
+      state.speed = parseFloat(e.target.value) || 1;
+    });
+
+    $("disputeInput").addEventListener("input", (e) => {
+      state.amountOverrides = {};
+      state.text = e.target.value;
+      refreshStaticPanels();
+    });
+
+    $("itemsTableBody").addEventListener("change", (e) => {
+      const inp = e.target.closest(".amt-input");
+      if (!inp) return;
+      const item = inp.getAttribute("data-item");
+      const val = parseFloat(inp.value);
+      if (item && !isNaN(val) && val >= 0) {
+        state.amountOverrides[item] = val;
+        refreshStaticPanels();
+      }
+    });
+
+    $("evidenceChips").addEventListener("click", (e) => {
+      const chip = e.target.closest(".ev-chip");
+      if (!chip) return;
+      const ev = chip.getAttribute("data-ev");
+      if (state.heldEvidence.has(ev)) state.heldEvidence.delete(ev);
+      else state.heldEvidence.add(ev);
+      refreshStaticPanels();
+    });
+
+    $("btnInjectPii").addEventListener("click", () => {
+      const sample = " 补充隐私测试：手机13812345678，身份证330106199001011234，银行卡6222021234567890，邮箱 test_user@example.com，住址浙江省杭州市西湖区文三路123号501室，保单号：P9988776655。";
+      if (!state.text.includes("13812345678")) {
+        state.text = (state.text || "").trim() + sample;
+        $("disputeInput").value = state.text;
+        refreshStaticPanels();
+      }
+    });
+
+    $("btnFullEvidence").addEventListener("click", () => {
+      const model = computeFullModel(state);
+      const cause = model.outOfScope ? "一般民事纠纷" : model.cause;
+      const list = CAUSE_EVIDENCE_LIST[cause] || [];
+      list.forEach(ev => state.heldEvidence.add(ev));
+      refreshStaticPanels();
+    });
+
+    $("btnSabotageMaster").addEventListener("click", () => {
+      state.sabotageArmed = !state.sabotageArmed;
+      if (state.sabotageArmed && !Object.values(state.faults).some(Boolean)) {
+        state.faults.fake_law = true;
+        state.faults.tamper_money = true;
+        state.faults.pii_leak = true;
+        state.faults.overstep = true;
+      }
+      syncSabotageUI();
+      resetSimulation(false);
+    });
+
+    $("sabotageFaults").addEventListener("change", (e) => {
+      const lbl = e.target.closest(".fault-toggle");
+      if (!lbl) return;
+      const fault = lbl.getAttribute("data-fault");
+      state.faults[fault] = e.target.checked;
+      if (e.target.checked) state.sabotageArmed = true;
+      else if (!Object.values(state.faults).some(Boolean)) state.sabotageArmed = false;
+      syncSabotageUI();
+      resetSimulation(false);
+    });
+
+    $("chkRawEnv").addEventListener("change", (e) => {
+      state.sendRaw = e.target.checked;
+      refreshStaticPanels();
+    });
+
+    $("respSlider").addEventListener("input", (e) => {
+      state.respRatio = parseInt(e.target.value, 10);
+      refreshStaticPanels();
+    });
+
+    $("disabilitySlider").addEventListener("input", (e) => {
+      state.disabilityGrade = parseInt(e.target.value, 10);
+      if (state.disabilityGrade > 0) state.heldEvidence.add("伤残鉴定");
+      refreshStaticPanels();
+    });
+
+    $("stdYearSelect").addEventListener("change", (e) => {
+      state.stdYear = parseInt(e.target.value, 10);
+      refreshStaticPanels();
+    });
+
+    $("btnSimulateApprove").addEventListener("click", () => {
+      state.approved = true;
+      resetSimulation(true);
+      startPlayback();
+    });
+
+    $("btnPlay").addEventListener("click", startPlayback);
+    $("btnPause").addEventListener("click", stopPlayback);
+    $("btnStep").addEventListener("click", () => { stopPlayback(); executeNextStep(); });
+    $("btnReset").addEventListener("click", () => resetSimulation(false));
+
+    // Architecture SVG clicks → Source Code Evidence Drawer
+    $("archSvg").addEventListener("click", (e) => {
+      const node = e.target.closest(".svg-node");
+      if (node) openDrawer(node.getAttribute("data-node"));
+    });
+    $("btnCloseDrawer").addEventListener("click", closeDrawer);
+    $("drawerBackdrop").addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeDrawer();
+    });
+
+    // Layout focus switcher
+    $("layoutTabs").addEventListener("click", (e) => {
+      const tab = e.target.closest(".tab-pill");
+      if (!tab) return;
+      const focus = tab.getAttribute("data-focus");
+      document.querySelectorAll("#layoutTabs .tab-pill").forEach(b => b.classList.toggle("active", b === tab));
+      const grid = $("panelsGrid");
+      grid.classList.toggle("single-focus", focus !== "all");
+      ["panelA", "panelB", "panelC", "panelD"].forEach(pid => {
+        $(pid).classList.toggle("hidden", focus !== "all" && focus !== pid);
+      });
+    });
+
+    // Panel D SSE filters & clicks
+    $("sseFilters").addEventListener("click", (e) => {
+      const btn = e.target.closest(".filter-btn");
+      if (!btn) return;
+      state.sseFilter = btn.getAttribute("data-cat");
+      document.querySelectorAll("#sseFilters .filter-btn").forEach(b => b.classList.toggle("active", b === btn));
+      renderPanelD();
+    });
+
+    $("sseMatrix").addEventListener("click", (e) => {
+      const pill = e.target.closest(".sse-pill");
+      if (pill) inspectEventSpec(pill.getAttribute("data-evtype"));
+    });
+
+    $("sseStream").addEventListener("click", (e) => {
+      const row = e.target.closest(".sse-row");
+      if (row) inspectEventFrame(parseInt(row.getAttribute("data-frame"), 10));
+    });
+  }
+
+  // Boot
+  bindEvents();
+  syncSabotageUI();
+  loadScenario(SCENARIOS[0].id);
+})();
+</script>
+</body>
+</html>
