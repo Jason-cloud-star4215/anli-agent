@@ -1,1 +1,130 @@
-[]
+[
+  {
+    "case_id": "（2016）豫08民再17号",
+    "court": "河南省焦作市中级人民法院",
+    "year": 2016,
+    "region": "河南省",
+    "case_type": "交通事故人身损害赔偿",
+    "injury_level": "十级伤残",
+    "total_amount": 29224.55,
+    "responsibility_ratio": 0.5,
+    "court_level": "中级人民法院",
+    "disability_auth": true,
+    "lost_wage_method": "未涉及",
+    "key_evidence_tags": [
+      "事故认定书",
+      "伤残鉴定"
+    ],
+    "judge_reasoning_summary": "采用汽油驱动、设计最高时速大于20km/h、整车重量超过40kg的燃油助力车不符合非机动车国家标准，应认定为机动车；未投保交强险的机动车发生交通事故，当事人请求投保义务人在交强险责任限额范围内予以赔偿的，人民法院应予支持。",
+    "source_url": "https://sdcourt.gov.cn/dyzy/resource/cms/article/372898/44567381/2026042214114434661.pdf",
+    "verification": "human_verified"
+  },
+  {
+    "case_id": "（2024）沪0117民初23385号",
+    "court": "上海市松江区人民法院",
+    "year": 2024,
+    "region": "上海市",
+    "case_type": "交通事故人身损害赔偿",
+    "injury_level": "无伤残",
+    "total_amount": 2223.06,
+    "responsibility_ratio": 1.0,
+    "court_level": "基层人民法院",
+    "disability_auth": false,
+    "lost_wage_method": "按最低工资标准酌定",
+    "key_evidence_tags": [
+      "事故认定书",
+      "医疗费票据",
+      "病假建议书"
+    ],
+    "judge_reasoning_summary": "电动自行车超越碰撞致伤，交警认定被告全责，法院采纳；医疗费710.73元、营养费按30元/天×7天、误工费按本市月最低工资标准酌定14天、交通费47元，物损已由被告修复不予支持，精神抚慰金未获支持。",
+    "source_url": "https://www.hshfy.sh.cn/shfy/web/flws2pdf.jsp?pa=adGFoPaOoMjAyNKOpu6YwMTE3w/Gz9TIzMzg1usUmd3N4aD0yJndzbGI9w/HKwsXQvvbK6QPdcssz",
+    "verification": "human_verified"
+  },
+  {
+    "case_id": "（2010）中一法民五初字第1261号",
+    "court": "中山市第一人民法院",
+    "year": 2010,
+    "region": "广东省",
+    "case_type": "交通事故人身损害赔偿",
+    "injury_level": "无伤残",
+    "total_amount": 2381.4,
+    "responsibility_ratio": 0.8,
+    "court_level": "基层人民法院",
+    "disability_auth": false,
+    "lost_wage_method": "按行业标准计算",
+    "key_evidence_tags": [
+      "事故认定书",
+      "医疗费票据",
+      "病历",
+      "维修评估单"
+    ],
+    "judge_reasoning_summary": "机动车左转弯未让行撞上电动自行车，交警认定机动车方主要责任、电动自行车方次要责任，法院采信；交强险限额内由保险公司赔付（医疗835.40+误工636+交通50+维修640+鉴定220），限额外由机动车方承担80%。",
+    "source_url": "https://zscourt.gov.cn/article/view/cateid/18375/id/73694.html",
+    "verification": "human_verified"
+  },
+  {
+    "case_id": "（2025）沪0112民初37979号",
+    "court": "上海市闵行区人民法院",
+    "year": 2025,
+    "region": "上海市",
+    "case_type": "交通事故人身损害赔偿",
+    "injury_level": "无伤残",
+    "total_amount": 701.16,
+    "responsibility_ratio": 1.0,
+    "court_level": "基层人民法院",
+    "disability_auth": false,
+    "lost_wage_method": "未支持",
+    "key_evidence_tags": [
+      "事故认定书",
+      "医疗费票据",
+      "病历"
+    ],
+    "judge_reasoning_summary": "电动自行车追尾碰撞致轻微伤，交警认定追尾方全责，法院采纳；医疗费按票据501.16元、交通费酌定100元、手机维修费酌定100元；误工费因未能证明实际误工损失不予支持。",
+    "source_url": "https://www.hshfy.sh.cn/shfy/gweb2017/flws_view.jsp?pa=adGFoPaOoMjAyNaOpu6YwMTEyw%2FGz9TM3OTc5usUmd3N4aD0yz",
+    "verification": "human_verified"
+  },
+  {
+    "case_id": "（2025）沪0117民初12959号",
+    "court": "上海市松江区人民法院",
+    "year": 2025,
+    "region": "上海市",
+    "case_type": "交通事故人身损害赔偿",
+    "injury_level": "无伤残",
+    "total_amount": 11650.1,
+    "responsibility_ratio": 0.7,
+    "court_level": "基层人民法院",
+    "disability_auth": false,
+    "lost_wage_method": "待人工确认",
+    "key_evidence_tags": [
+      "事故认定书",
+      "医疗费票据",
+      "鉴定意见书"
+    ],
+    "judge_reasoning_summary": "两辆电动自行车碰撞，交警认定原告次责、被告（顺丰同城骑手，与平台服务公司存在雇佣关系）主责，法院酌定被告方承担70%赔偿责任，由雇主方公司赔付11,650.10元。",
+    "source_url": "https://www.hshfy.sh.cn/shfy/gweb2017/flws_view.jsp?pa=adGFoPaOoMjAyNaOpu6YwMTE3w%2FGz9TEyOTU5usUmd3N4aD0yz",
+    "verification": "human_verified"
+  },
+  {
+    "case_id": "（2025）沪0117民初14579号",
+    "court": "上海市松江区人民法院",
+    "year": 2025,
+    "region": "上海市",
+    "case_type": "交通事故人身损害赔偿",
+    "injury_level": "无伤残",
+    "total_amount": 19642.36,
+    "responsibility_ratio": 1.0,
+    "court_level": "基层人民法院",
+    "disability_auth": true,
+    "lost_wage_method": "按凭证认定",
+    "key_evidence_tags": [
+      "事故认定书",
+      "医疗费票据",
+      "鉴定意见书",
+      "交通费票据",
+      "误工证明"
+    ],
+    "judge_reasoning_summary": "非机动车逆行碰撞电动自行车，交警认定逆行方全责，法院确认；医疗1,338.04元、营养费1,800元（鉴定营养期60天×30元/天）、误工费14,425.32元（月工资4,808.44元×鉴定误工期3个月，按实际工资而非主张的8,000元）、交通费279元、鉴定费800元、律师费酌定1,000元，合计19,642.36元。",
+    "source_url": "https://www.hshfy.sh.cn/shfy/gweb2017/flws_view.jsp?pa=adGFoPaOoMjAyNaOpu6YwMTE3w%2FGz9TE0NTc5usUmd3N4aD0xz",
+    "verification": "human_verified"
+  }
+]

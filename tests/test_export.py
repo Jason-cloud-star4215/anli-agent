@@ -93,7 +93,7 @@ class CsvExportTest(unittest.TestCase):
     def test_header_row_is_first(self):
         self.assertEqual(
             self.rows[0][:5],
-            ["序号", "赔偿项目", "主张金额(元)", "认定状态", "认定金额(元)"],
+            ["序号", "赔偿项目", "主张金额(元)", "材料计算状态", "待核计算基数(元)"],
         )
 
     def test_one_row_per_item_finding(self):
@@ -103,14 +103,14 @@ class CsvExportTest(unittest.TestCase):
     def test_rows_use_the_same_status_labels_as_report(self):
         text = self.text
         self.assertTrue(
-            any(label in text for label in ("可以支持", "需按法定标准计算", "可能不予支持")),
+            any(label in text for label in ("可列待核计算基数", "条件或参数待核", "现有材料尚不能计入")),
             "认定状态必须是中文标签，不能直接暴露 supported/standard/unsupported",
         )
         self.assertNotIn("unsupported,", text)
 
     def test_supported_rows_carry_amount(self):
         for row in self.rows[1:]:
-            if len(row) >= 5 and row[3] == "可以支持":
+            if len(row) >= 5 and row[3] == "可列待核计算基数":
                 self.assertTrue(row[4].strip(), f"可以支持的项目必须给出金额：{row}")
 
     def test_carries_task_id_and_disclaimer(self):

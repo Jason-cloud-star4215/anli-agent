@@ -74,7 +74,9 @@ class IntakeTest(unittest.TestCase):
         profile = build_profile(consumption_description(), consumption_files())
         self.assertEqual(profile.cause, "消费维权")
         self.assertEqual(profile.claim_items["商品价款"], 2999)
-        self.assertEqual(profile.claim_items["惩罚性赔偿"], 2999 * 3)
+        self.assertNotIn('惩罚性赔偿', profile.claim_items)
+        self.assertEqual(profile.blocked_items['惩罚性赔偿']['amount'], 2999*3)
+        self.assertIn('经营者知情', profile.blocked_items['惩罚性赔偿']['basis'])
 
     def test_unrecognized_case_returns_generic_cause(self):
         profile = build_profile("你好，我想问一下这个事怎么办")

@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 import os
+import math
+import re
 
 from .intake import (
     CAUSE_KEYWORDS,
@@ -18,6 +20,7 @@ from .intake import (
     _disputed_points,
     build_profile,
     classify_cause,
+    review_cause,
     explicitly_missing_evidence,
     extract_evidence,
     extract_expectation,
@@ -27,11 +30,15 @@ from .intake import (
     client_share_of,
     parse_responsibility,
     parse_responsibility_detail,
+    review_responsibility,
+    extract_amounts,
+    extract_amount_candidates,
 )
+from .unrecognized import find_unrecognized_claims
 from .item_assessment import assess_items, sufficiency
 from .materials import cross_check_amounts, evidence_from_materials, summarize
 from .models import CaseProfile
-from .redact import describe, redact_with_counts
+from .redact import describe, redact_with_counts, redact as redact_text
 
 # 发送未脱敏原文的开关：默认关闭，必须由用户显式打开
 RAW_TEXT_ENV = "ANLI_SEND_RAW_TEXT"
@@ -100,17 +107,34 @@ def profile_from_payload(
 ) -> CaseProfile:
     """把模型输出落回受控结构；越界字段直接丢弃。"""
 
+    cause_review = review_cause(" ".join(file_names) + "\n" + description)
     cause = str(payload.get("cause") or "").strip()
+    if cause_review['status'] in ('needs_confirmation', 'confirmed'):
+        cause = cause_review['selected'] or '一般民事纠纷'
     if cause not in CAUSE_KEYWORDS:
         cause = classify_cause(description + " " + " ".join(file_names))
 
     allowed_items = set(ITEM_ALIASES.get(cause, {})) | set(CLAIM_RULES.get(cause, {}))
     amounts: dict[str, float] = {}
+    rejected_amounts: list[str] = []
+    raw_numbers = set()
+    for match in re.finditer(r"(?<![\d.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*(万|千)?(?:\s*[元块]|(?=[，。；;\n]|$))", description):
+        raw_numbers.add(float(match.group(1).replace(",", "")) * {"万": 10000, "千": 1000, None: 1}[match.group(2)])
+    rule_amounts = extract_amounts(description, cause)
     for item, value in (payload.get("claim_items") or {}).items():
         if item not in allowed_items:
             continue
         try:
-            amounts[item] = float(value)
+            number = float(value)
+            if isinstance(value, bool) or not math.isfinite(number) or number < 0:
+                rejected_amounts.append(item)
+                continue
+            if item in rule_amounts:
+                amounts[item] = rule_amounts[item]
+                if abs(number - rule_amounts[item]) > .01:
+                    rejected_amounts.append(item)
+            else:
+                rejected_amounts.append(item)
         except (TypeError, ValueError):
             continue
     amounts = infer_implied_items(cause, amounts, description)
@@ -125,7 +149,7 @@ def profile_from_payload(
         name = str(entry.get("name") or "").strip()
         if name not in EVIDENCE_VOCAB:
             continue
-        if entry.get("have_material"):
+        if entry.get("have_material") is True and name in extract_evidence(description)[0]:
             strong.add(name)
             strong_from_llm.add(name)
         else:
@@ -145,12 +169,12 @@ def profile_from_payload(
     # 上传材料的正文里读到的证据线索（以前只有文件名参与识别）
     material_tags = evidence_from_materials(material_facts or [])
     strong |= material_tags
+    weak -= strong
 
     item_findings = assess_items(cause, amounts, strong, weak, quality_answers)
-    # held 只算 strong：weak（仅口头提及 / 明说还没找到）不算已持有
-    supported, blocked, partial, notes = findings_to_profile_parts(
-        cause, item_findings, held=strong
-    )
+    supported, blocked, partial, notes = findings_to_profile_parts(cause, item_findings, strong)
+    if rejected_amounts:
+        notes.append("模型金额未通过原话核对，已剔除或改用原话金额：" + "、".join(sorted(set(rejected_amounts))))
 
     unquantified = [
         str(item)
@@ -163,30 +187,14 @@ def profile_from_payload(
         ):
             unquantified.append(item)
 
-    ratio = payload.get("responsibility_ratio")
-    if not responsibility_applies(cause):
-        # 消费维权、劳动争议不按责任比例分摊：模型给的百分比一律忽略
-        ratio_value = 1.0
-    else:
-        try:
-            ratio_value = float(ratio)
-            # 0 是合法值：对方无责任 / 我方全责，就是 0。
-            # 以前写成 `not 0 < value`，等于把「对方无责任」判成需要回退的非法值，
-            # 回退后再按关键词取值，方向就反了。
-            if not 0 <= ratio_value <= 1:
-                ratio_value = parse_responsibility(description, cause, role)
-        except (TypeError, ValueError):
-            ratio_value = parse_responsibility(description, cause, role)
-        # 方向交叉校验：描述里写明了「谁承担什么责任」时，以规则解析为准。
-        # 模型拿到的提示词再怎么强调，也可能把「我负全责」填成 1——
-        # 那是一句会把责任判反的话，宁可信确定性规则。
-        rule_ratio, rule_basis = parse_responsibility_detail(description, cause, role)
-        if "由" in rule_basis and abs(rule_ratio - ratio_value) > 0.01:
-            ratio_value = rule_ratio
+    responsibility_review = review_responsibility(description, cause, role)
+    ratio_value, rule_basis = parse_responsibility_detail(description, cause, role)
 
     expectation = payload.get("expectation")
     try:
         expectation_value = float(expectation)
+        if isinstance(expectation, bool) or not math.isfinite(expectation_value) or expectation_value < 0 or expectation_value not in raw_numbers:
+            expectation_value = extract_expectation(description)
     except (TypeError, ValueError):
         expectation_value = extract_expectation(description)
 
@@ -216,9 +224,9 @@ def profile_from_payload(
         missing_evidence=[
             need
             for need in sorted(
-                {need for rule in CLAIM_RULES.get(cause, {}).values() for need in rule["required"]}
+                {need for name, rule in CLAIM_RULES.get(cause, {}).items() if name in set(amounts) | set(unquantified) for need in rule["required"]}
             )
-            if need not in strong | weak
+            if need not in strong
         ],
         evidence_sources={
             item: (
@@ -234,6 +242,12 @@ def profile_from_payload(
         partial_items=partial,
         item_findings=item_findings,
         extra={
+            "cause_review": cause_review,
+            "amount_conflicts": {item: values for item, values in extract_amount_candidates(description, cause).items() if len(values) > 1},
+            "held_evidence": sorted(strong),
+            "mentioned_evidence": sorted(weak),
+            "unrecognized_claims": find_unrecognized_claims(description, recognized=set(amounts), known_aliases={alias for names in ITEM_ALIASES.get(cause, {}).values() for alias in names} | allowed_items),
+            "rejected_model_amounts": sorted(set(rejected_amounts)),
             "expectation": expectation_value,
             "unquantified_items": unquantified,
             "waived_evidence": sorted(
@@ -246,8 +260,10 @@ def profile_from_payload(
             "material_summary": material_summary,
             "responsibility_applies": responsibility_applies(cause),
             # 责任认定的依据与「索赔有没有责任基础」：结论、策略、文书都要看这个开关
-            "responsibility_basis": parse_responsibility_detail(description, cause, role)[1],
-            "claim_has_no_basis": responsibility_applies(cause) and ratio_value <= 0.0,
+            "responsibility_basis": rule_basis,
+            "responsibility_review": responsibility_review,
+            "claim_has_no_basis": cause != "交通事故人身损害赔偿" and responsibility_applies(cause) and ratio_value <= 0.0,
+            "fault_share_zero": responsibility_applies(cause) and ratio_value <= 0.0,
             "client_share": client_share_of(ratio_value, cause, role)[0],
             "client_bears_majority": client_share_of(ratio_value, cause, role)[1],
             "waive_all": bool(waive_all),
@@ -275,7 +291,7 @@ def build_profile_llm(
     """
 
     file_names = file_names or []
-    if llm is None or not getattr(llm, "available", False):
+    if llm is None or not getattr(llm, "available", False) or review_cause(" ".join(file_names) + "\n" + description)['status'] == 'needs_confirmation':
         return build_profile(
             description,
             file_names,
@@ -293,7 +309,7 @@ def build_profile_llm(
     try:
         payload = llm.chat_json(
             _system_prompt(),
-            build_prompt(payload_text, file_names),
+            build_prompt(payload_text, [redact_text(name) for name in file_names]),
             purpose="案情理解与结构化抽取",
         )
         profile = profile_from_payload(

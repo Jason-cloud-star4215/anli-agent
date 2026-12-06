@@ -3,14 +3,14 @@
 补齐的是 PRD 里一直没兑现的那条承诺：材料上传后**只用了文件名**参与证据识别，
 正文从未被打开。这里把正文读出来，抽出金额、日期、案号、法院与证据线索。
 
-只用标准库，因此能力边界必须说清楚（`MaterialFacts.reason` 就是给用户看的）：
+基础解析使用标准库，可选本机PDF/OCR；能力边界必须说清楚（`MaterialFacts.reason` 就是给用户看的）：
 
 | 格式 | 能否解析 | 说明 |
 | --- | --- | --- |
 | txt / md / csv / json / log | ✅ | 直接读文本，自动尝试 UTF-8 与 GBK |
 | docx | ✅ | 读 `word/document.xml` 去标签 |
 | pdf | ⚠️ 有限 | 只能抽文本层；扫描件、以及使用自定义 CID 编码的 PDF 抽不出来 |
-| 图片 / 扫描件 | ❌ | 无 OCR 能力，明确标注未解析 |
+| 图片 / 扫描件 | ⚠️ 可选 | 本机可选OCR；不可用或预算内抽不到则明确标注 |
 
 **解析不到就标注未解析，绝不假装读到了内容。**
 原文本不落进检查点与视图：只保留脱敏后的片段，避免案情原文随任务落盘。
@@ -63,6 +63,11 @@ class MaterialFacts:
     evidence_tags: list[str] = field(default_factory=list)
     text_chars: int = 0             # 读到多少字（只记数量，不存原文）
     excerpt: str = ""               # 脱敏后的开头片段，供用户确认
+    snippets: list[dict] = field(default_factory=list)
+    engine: str = '内置文本读取'
+    partial: bool = False
+    upload_id: str = ''
+    storage_name: str = ''
 
     def to_dict(self) -> dict:
         return {
@@ -77,6 +82,11 @@ class MaterialFacts:
             "evidence_tags": self.evidence_tags,
             "text_chars": self.text_chars,
             "excerpt": self.excerpt,
+            "snippets": self.snippets,
+            "engine": self.engine,
+            "partial": self.partial,
+            "upload_id": self.upload_id,
+            "storage_name": self.storage_name,
         }
 
 
@@ -85,13 +95,16 @@ def _read_text_file(path: Path, limit_bytes: int) -> tuple[str, str]:
     """读文本文件，返回 (正文, 失败原因)。UTF-8 失败再试 GBK。"""
 
     try:
-        raw = path.read_bytes()[:limit_bytes]
+        with path.open('rb') as stream:
+            raw = stream.read(limit_bytes)
     except OSError as exc:
         return "", f"读取失败：{exc}"
     for encoding in ("utf-8-sig", "utf-8", "gbk"):
         try:
             return raw.decode(encoding), ""
-        except UnicodeDecodeError:
+        except UnicodeDecodeError as error:
+            if error.end == len(raw) and error.reason == 'unexpected end of data':
+                return raw.decode(encoding, errors='ignore'), ''
             continue
     return raw.decode("utf-8", errors="replace"), ""
 
@@ -223,7 +236,20 @@ def _read_pdf(path: Path, limit_bytes: int) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------- 解析入口
-def _facts_from_text(name: str, kind: str, text: str) -> MaterialFacts:
+def _source_snippets(text, pages, engine):
+    snippets = []
+    for page in pages or [{'locator': '正文', 'text': text}]:
+        parts = [(i, s.strip()) for i, s in enumerate(re.split(r'\n+|(?<=。)', page['text']), 1) if s.strip()]
+        # 优先保留涉及金额、责任、日期、反证的原句，超长句按原始偏移切块。
+        ranked = sorted(parts, key=lambda pair: not bool(re.search(r'\d|责任|否认|虚假|欺诈|合同|证据|认定', pair[1])))
+        for i, sentence in ranked[:12]:
+            for offset in range(0, min(len(sentence), 2400), 600):
+                snippets.append({'locator': page['locator']+f' 第{i}段'+(f' 字符{offset+1}起' if offset else ''),
+                                 'quote': redact(sentence[offset:offset+600]), 'method': page.get('method', engine)})
+    return snippets[:80]
+
+
+def _facts_from_text(name: str, kind: str, text: str, pages=None, engine='内置文本读取', partial=False) -> MaterialFacts:
     case_no, _ = extract_case_id(text)
     return MaterialFacts(
         name=name,
@@ -236,6 +262,9 @@ def _facts_from_text(name: str, kind: str, text: str) -> MaterialFacts:
         evidence_tags=extract_evidence_tags(text),
         text_chars=len(text),
         excerpt=redact(text[:EXCERPT_CHARS].replace("\n", " ").strip()),
+        snippets=_source_snippets(text, pages, engine),
+        engine=engine,
+        partial=partial,
     )
 
 
@@ -253,7 +282,11 @@ def parse_material(
             return MaterialFacts(name=name, kind="文本", parsed=False, reason=error)
         if not text.strip():
             return MaterialFacts(name=name, kind="文本", parsed=False, reason="文件是空的")
-        return _facts_from_text(name, "文本", text)
+        partial = path.stat().st_size > limit_bytes
+        facts = _facts_from_text(name, "文本", text, partial=partial)
+        if partial:
+            facts.reason = f'本次仅读取前{limit_bytes}字节，后续正文未解析；请分段上传或核对原件。'
+        return facts
 
     if suffix == DOCX_SUFFIX:
         text, error = _read_docx(path, limit_bytes)
@@ -264,17 +297,30 @@ def parse_material(
         return _facts_from_text(name, "Word", text)
 
     if suffix == PDF_SUFFIX:
+        from .material_engine import extract
+        result = extract(path)
+        if not result.get('error'):
+            text = '\n'.join(p['text'] for p in result['pages'])
+            facts = _facts_from_text(name, 'PDF', text, result['pages'], result.get('engine', '本地PDF'), result.get('partial', False))
+            if facts.partial:
+                errors = [p['locator']+'：'+p['error'] for p in result['pages'] if p.get('error')]
+                facts.reason = (result.get('notice') or '部分页面未读到正文，不能作为完整材料。') + ('；'+'；'.join(errors) if errors else '')
+            return facts
         text, error = _read_pdf(path, limit_bytes)
         if error:
             return MaterialFacts(name=name, kind="PDF", parsed=False, reason=error)
         return _facts_from_text(name, "PDF", text)
 
     if suffix in IMAGE_SUFFIXES:
+        from .material_engine import extract
+        result = extract(path)
+        if not result.get('error'):
+            return _facts_from_text(name, '图片', '\n'.join(p['text'] for p in result['pages']), result['pages'], result.get('engine', '本地OCR'), result.get('partial', False))
         return MaterialFacts(
             name=name,
             kind="图片",
             parsed=False,
-            reason="图片需要 OCR 能力，本版本不支持；请把关键信息（金额、日期）写在案情描述里",
+            reason=result.get('error') or '本地 OCR 未读到正文，请手工补充关键信息',
         )
 
     return MaterialFacts(
@@ -379,6 +425,11 @@ def load_facts(payload: object) -> list[MaterialFacts]:
                     evidence_tags=[str(v) for v in item.get("evidence_tags", [])],
                     text_chars=int(item.get("text_chars", 0) or 0),
                     excerpt=str(item.get("excerpt", "")),
+                    snippets=[{'locator': str(s.get('locator', '')), 'quote': redact(str(s.get('quote', '')))[:1500], 'method': str(s.get('method', ''))} for s in item.get('snippets', [])[:80] if isinstance(s, dict)],
+                    engine=str(item.get('engine', '内置文本读取')),
+                    partial=bool(item.get('partial')),
+                    upload_id=str(item.get('upload_id', '')),
+                    storage_name=str(item.get('storage_name', '')),
                 )
             )
     return facts

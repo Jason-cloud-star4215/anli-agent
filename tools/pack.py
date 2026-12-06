@@ -1,9 +1,10 @@
-"""把项目打包成可以直接发给别人的压缩包。
+"""把项目打包成作品提交集（匿名评审变体）。
 
 安全约定（重要）：
 - 绝不包含 .env（里面有模型密钥）与任何本地运行数据（state/、cases/）；
 - 附带 .env.example，收件人自己填密钥；
-- 包含 dist/案理.exe，收件人不想装 Python 也能直接双击运行。
+- 包含 dist/案理.exe，不想装 Python 也能直接双击运行；
+- 只带产品文档（PRD/架构/流程/信任说明等），不带开发过程记录。
 
 用法：
     python tools/pack.py
@@ -12,6 +13,7 @@
 from __future__ import annotations
 
 import sys
+import argparse
 import zipfile
 from datetime import date
 from pathlib import Path
@@ -26,15 +28,15 @@ INCLUDE_FILES = [
     "APP_FLOW.md",
     "FRONTEND_GUIDELINE.md",
     "BACKEND_STRUCTURE.md",
-    "CLAUDE.md",
-    "PROGRESS.md",
+    "TRUST.md",
     "DEMO_SCRIPT.md",
     "实证案例录入指南.md",
     "R3-数据源侦察.md",
-    "案理-产品介绍.md",
     "app.py",
+    "案理.spec",
     "pyproject.toml",
     "启动案理.cmd",
+    "准备材料识别.cmd",
     ".env.example",
     "dist/案理.exe",
 ]
@@ -70,7 +72,9 @@ def iter_files() -> list[Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    target = ROOT.parent / f"案理-项目包-{date.today().strftime('%Y%m%d')}.zip"
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output',type=Path,default=ROOT.parent / f"案理-项目包-{date.today().strftime('%Y%m%d')}.zip")
+    target = parser.parse_args(argv).output
     files = iter_files()
     included: list[str] = []
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:

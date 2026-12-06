@@ -61,7 +61,7 @@ class MagnitudeGateUnitTest(unittest.TestCase):
         )
         self.assertFalse(result.magnitude_mismatch)
         self.assertEqual(result.case_median, 5425)
-        self.assertIsNotNone(result.likely_high)
+        self.assertIsNone(result.likely_high)
 
     def test_same_magnitude_large_samples_keep_interval(self):
         cases = [

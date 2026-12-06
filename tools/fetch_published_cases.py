@@ -13,7 +13,7 @@
 纪律（硬约束）：
     - 只访问公开页面，带正常 UA，单线程、限速（默认 0.8 秒/请求）；
     - 不登录、不注册、不绕过任何验证码或反爬机制；
-    - 原始页面缓存到 cache/published/，同一 URL 不重复取；
+    - 原始页面缓存到 cache/published/，有效期内同一 URL 不重复取；
     - 刑事、行政案例一律不收（与类案库同一条红线）。
 
 用法：
@@ -27,13 +27,11 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+import atexit
 import json
 import re
 import sys
 import time
-import urllib.error
-import urllib.request
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,12 +47,13 @@ from fetch_cases import (  # noqa: E402
 )
 
 CACHE = ROOT / "cache" / "published"
+from browser_fetch import HybridFetchClient  # noqa: E402
+
+_CLIENT = HybridFetchClient(CACHE)
+atexit.register(_CLIENT.close)
+
 OUT = ROOT / "data" / "cases.published.json"
 
-UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-)
 DELAY = 0.8
 
 # 列表标题里出现这些词才值得抓正文（河南站里新闻与论文占绝大多数）
@@ -62,6 +61,7 @@ NEWSWORTHY = ("交通事故", "道路", "人身损害", "赔偿", "消费者", "
 
 SECTION_LABELS = (
     "基本案情",
+    "简要案情",
     "具体内容",
     "案情",
     "案例摘要",
@@ -69,13 +69,18 @@ SECTION_LABELS = (
     "裁判要旨",
     "要旨",
     "裁判理由",
+    "判决理由",
+    "法院裁判",
+    "裁判要点",
+    "司法解释相关条文",
+    "司法解释相关法条",
     "典型意义",
     "关键词",
     "案例索引",
 )
 # 有些发布稿把小节写成「一、基本案情」「二、裁判结果」——这类是栏目标题，不是案件标题
 NUMBERED_LABEL_RE = re.compile(
-    r"^[一二三四五六七八九十]{1,3}\s*、\s*(基本案情|案情|裁判结果|典型意义|裁判要旨|裁判理由|关键词|案例索引)\s*$"
+    r"^[一二三四五六七八九十]{1,3}\s*、\s*(基本案情|简要案情|案情|裁判结果|典型意义|裁判要旨|裁判理由|判决理由|法院裁判|裁判要点|关键词|案例索引)\s*$"
 )
 CASE_HEADING_RE = re.compile(
     r"^(?:案例\s*[0-9一二三四五六七八九十]{1,3}|[一二三四五六七八九十]{1,3}\s*、\s*\S)"
@@ -130,34 +135,21 @@ def looks_criminal(text: str) -> bool:
 
 
 def fetch(url: str, timeout: int = 15) -> str | None:
-    CACHE.mkdir(parents=True, exist_ok=True)
-    path = CACHE / f"{hashlib.sha1(url.encode('utf-8')).hexdigest()[:16]}.html"
-    if path.exists():
-        raw = path.read_bytes()
-    else:
-        request = urllib.request.Request(
-            url, headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9"}
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
-                raw = response.read()
-        except (urllib.error.URLError, OSError):
-            return None
-        path.write_bytes(raw)
-        time.sleep(DELAY)
-    for encoding in ("utf-8", "gb18030"):
-        try:
-            return raw.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("utf-8", errors="ignore")
+    """失败原因可见，只有有效正文进入带时效的缓存。"""
+    _CLIENT.timeout, _CLIENT.delay = timeout, DELAY
+    _CLIENT.cache_dir = CACHE
+    result = _CLIENT.fetch(url)
+    if not result.ok:
+        print(f"[采集] {result.status} · {result.detail} · {url}", file=sys.stderr)
+        return None
+    return result.text
 
 
 def to_text(html: str) -> str:
     text = re.sub(r"<script[\s\S]*?</script>", " ", html)
     text = re.sub(r"<style[\s\S]*?</style>", " ", text)
     text = re.sub(r"<br\s*/?>", "\n", text)
-    text = re.sub(r"</(p|div|li|h\d|tr)>", "\n", text)
+    text = re.sub(r"</(p|div|li|h\d|tr|title)>", "\n", text)
     text = re.sub(r"<[^>]+>", "", text)
     text = text.replace("&nbsp;", " ").replace("&ldquo;", "“").replace("&rdquo;", "”")
     text = re.sub(r"[ \t\u3000]+", " ", text)
@@ -215,11 +207,20 @@ def cut_cases(text: str) -> list[dict]:
         if len(block) < 4:
             continue
         heading = re.sub(
-            r"^(?:案例\s*\d{1,3}|[一二三四五六七八九十]{1,3}\s*、)\s*", "", block[0]
+            r"^(?:案例\s*[0-9一二三四五六七八九十]{1,3}[：:]?|[一二三四五六七八九十]{1,3}\s*、)\s*", "", block[0]
         ).strip()
         body_lines = block[1:]
         case_name = ""
         dash_text = ""
+        if not heading and body_lines and not _label_of(body_lines[0]):
+            heading = body_lines.pop(0)
+        # 最高法常把要点与案名放在同一个标题行，而非独立破折号行。
+        if "——" in heading:
+            left, right = heading.split("——", 1)
+            if _looks_like_case_name(right.strip()):
+                heading, case_name = left.strip(), right.strip()
+            elif _looks_like_case_name(left.strip()):
+                heading, case_name = right.strip(), left.strip()
         # 案名一般在标题下一行（「——某某诉某某…案」），允许中间隔一行
         for offset, line in enumerate(body_lines[:3]):
             if line.startswith("——"):
@@ -263,8 +264,9 @@ def cut_cases(text: str) -> list[dict]:
             {
                 "title": title[:120],
                 "case_name": case_name[:120],
-                "facts": pick("基本案情", "具体内容", "案情")[:1500],
-                "holding": pick("裁判结果", "裁判要旨", "要旨", "案例摘要")[:1500],
+                "facts": pick("基本案情", "简要案情", "具体内容", "案情")[:1500],
+                "holding": pick("裁判结果", "法院裁判", "裁判理由", "判决理由", "裁判要旨", "裁判要点", "要旨", "案例摘要")[:1500],
+                "holding_source_label": next((name for name in ("裁判结果", "法院裁判", "裁判理由", "判决理由", "裁判要旨", "裁判要点", "要旨", "案例摘要") if sections.get(name)), ""),
                 "meaning": " ".join(sections.get("典型意义", []))[:1200],
                 "text": joined.strip(),
             }

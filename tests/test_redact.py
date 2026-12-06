@@ -14,16 +14,35 @@ class RedactTest(unittest.TestCase):
         self.assertIn("随时可以联系", result)
 
     def test_id_card_is_masked(self):
+        """带标签的号码整体打码。
+
+        2026-10-02 调整：标签规则改到结构化规则**之前**执行。
+        早先顺序下「身份证号330106…1234」会先被打成「330106********1234」，
+        再被标签规则把「身份证号330106」整段打掉，变成星号数量对不上原长的
+        「身份证号***…********1234」。现在一次性整体打码，更干净也更安全。
+        """
         text = "身份证号330106199001011234，住杭州市西湖区。"
         result = redact(text)
+        self.assertNotIn("330106199001011234", result)
+        # 行政区划必须保留，便于判断管辖
+        self.assertIn("住杭州市西湖区", result)
+
+    def test_id_card_without_label_keeps_prefix(self):
+        """没有标签词时，走身份证规则，保留前 6 位便于人工核对。"""
+        result = redact("330106199001011234 是我的证件")
         self.assertNotIn("330106199001011234", result)
         self.assertIn("330106********1234", result)
 
     def test_bank_card_is_masked(self):
+        """带「卡号」标签 → 整体打码；无标签 → 保留前 4 后 4。"""
         text = "收款卡号6222021234567890，请核对。"
         result = redact(text)
         self.assertNotIn("6222021234567890", result)
-        self.assertIn("6222********7890", result)
+        self.assertIn("请核对", result)
+
+        bare = redact("6222021234567890")
+        self.assertNotIn("6222021234567890", bare)
+        self.assertIn("6222********7890", bare)
 
     def test_email_is_masked(self):
         result = redact("发到 zhangsan@example.com 就行")
@@ -73,7 +92,13 @@ class RedactTest(unittest.TestCase):
     def test_empty_input(self):
         self.assertEqual(redact(""), "")
         self.assertFalse(has_sensitive(""))
-        self.assertEqual(describe({}), "未发现需要打码的个人信息")
+        # 2026-10-02 改文案：「未发现」暗示"确认没有"，是在做无法保证的承诺；
+        # 改成「未识别到」+ 提醒补充说明，才是事实。脱敏有正则的固有上限，
+        # 对用户说"没找到"比说"已处理干净"诚实。
+        text = describe({})
+        self.assertIn("未识别到", text)
+        self.assertIn("真实姓名", text)
+        self.assertNotIn("未发现需要打码", text)
 
 
 if __name__ == "__main__":

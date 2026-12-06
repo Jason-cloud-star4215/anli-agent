@@ -11,6 +11,9 @@ import json
 import os
 import queue
 import re
+import secrets
+import math
+from http.cookies import SimpleCookie, CookieError
 import threading
 import uuid
 import webbrowser
@@ -27,6 +30,10 @@ from .intake import extract_expectation
 from .llm import LLMClient, candidate_env_files
 from .llm_intake import build_profile_llm
 from .materials import load_facts, parse_material
+from .workspace import WorkStore, changes_between
+from .case_review import CaseReviewService
+from .case_search import search as search_cases
+from .external_sources import ExternalSources
 from .models import Role, TaskState
 from .orchestrator import Orchestrator
 from .published_cases import PublishedCaseStore
@@ -46,6 +53,8 @@ from .scenarios import (
 )
 from .state import StateStore
 from .stores import CaseStore, LawStore
+from .collection import CollectionService
+from .paths import bundle_root
 
 ROOT = user_root()
 DATA = resource_path("data")
@@ -61,12 +70,75 @@ TASKS: dict[str, dict] = {}
 # （/api/health 只能判断「有没有配置密钥」，测不出连通性）
 LAST_LLM_RUN: dict = {}
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
-# POST JSON 请求体上限：8MB 文件 base64 编码后约 10.7MB，16MB 兼顾上传与防内存滥用
-MAX_REQUEST_BODY_BYTES = 16 * 1024 * 1024
-# 对话轮次上限：初始提交算第 1 轮，之后最多再补 3 轮
-MAX_ROUNDS = 4
+# 人工补证最多20轮，智能体内部复核轮次仍由Budget分别限制。
+MAX_ROUNDS = 20
 _INDEX_CACHE: dict[str, str] = {}
+_COLLECTION_SERVICE = None
 TASK_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def collection_service():
+    global _COLLECTION_SERVICE
+    if _COLLECTION_SERVICE is None or _COLLECTION_SERVICE.root != ROOT:
+        _COLLECTION_SERVICE = CollectionService(ROOT, bundle_root())
+    return _COLLECTION_SERVICE
+
+
+# ------------------------------------------------------------------ 本地服务安全
+MAX_BODY_BYTES = 16 * 1024 * 1024   # 请求体总量上限（与上传上限同量级）
+MAX_TASKS = 200                      # 进程内最多任务数（每条压着完整报告全文）
+
+_ACCESS_TOKEN = secrets.token_urlsafe(32)   # 启动时一次性生成，进程结束即失效
+_ALLOWED_ORIGIN_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
+
+
+def _token_matches(supplied: str) -> bool:
+    return secrets.compare_digest(supplied or "", _ACCESS_TOKEN)
+
+
+def _origin_allowed(origin: str, port: int | None = None) -> bool:
+    """来源必须是本机正在监听的端口；拒绝 opaque/null 来源。"""
+    if not origin:
+        return True
+    try:
+        parts = urlparse(origin)
+        expected = port if port is not None else int(os.environ.get("ANLI_PORT", "8765"))
+        return (parts.scheme == "http" and parts.hostname in _ALLOWED_ORIGIN_HOSTS
+                and (parts.port or 80) == expected and not parts.username
+                and not parts.password and not parts.path and not parts.query and not parts.fragment)
+    except ValueError:
+        return False
+
+
+def _remember_task(task_id: str, entry: dict) -> dict:
+    """登记任务并淘汰最旧副本，只留 MAX_TASKS 条；磁盘检查点不受影响。"""
+    TASKS[task_id] = entry
+    while len(TASKS) > MAX_TASKS:
+        oldest = next(iter(TASKS))
+        if oldest == task_id:
+            break
+        TASKS.pop(oldest, None)
+    return entry
+
+
+def _split_task_path(path: str) -> tuple[str, str] | None:
+    """把 /api/tasks/<任务号>[/<动作>] 拆成 (任务号, 动作)；形态不对返回 None。
+
+    任务号会被拼进 state/ 文件名、内存字典与上传目录名，一律先过白名单。
+    校验放在 do_GET / do_POST 分发处：新增端点自动受保护。
+    """
+    tail = path[len("/api/tasks/"):]
+    if "/" in tail:
+        task_id, _, action = tail.partition("/")
+        if "/" in action:
+            return None
+    else:
+        task_id, action = tail, ""
+    if not TASK_ID_PATTERN.match(task_id or ""):
+        return None
+    return task_id, action
+
+
 
 
 def build_view(record, report: str = "", error: str = "") -> dict:
@@ -81,12 +153,16 @@ def build_view(record, report: str = "", error: str = "") -> dict:
     # 一起发给前端，等于对刑事案件做了民事分析，既没意义也踩红线。
     out_of_scope = bool(record and record.extra.get("out_of_scope"))
     profile_extra = (record.profile.extra or {}) if record and record.profile else {}
+    from .exporter import report_sections
+    from .presentation import decision_fields
     return {
         "code": 0,
         "state": record.state.value,
         "role": record.role.value,
-        "error": error,
+        "error": error or (record.extra.get("error", "") if record else ""),
         "summary": record.extra.get("summary", "") if record else "",
+        "decision": decision_fields(record),
+        "report_sections": report_sections(record),
         "strategies": []
         if human_pending or out_of_scope
         else [
@@ -105,8 +181,10 @@ def build_view(record, report: str = "", error: str = "") -> dict:
         else [],
         "understanding": {
             "cause": record.profile.cause,
+            "cause_review": profile_extra.get('cause_review', {}),
             "region": record.profile.region or DEFAULT_REGION,
-            "responsibility_ratio": record.profile.responsibility_ratio,
+            "responsibility_ratio": None if profile_extra.get("responsibility_review", {}).get("ratio", 1) is None else record.profile.responsibility_ratio,
+            "responsibility_review": profile_extra.get("responsibility_review", {}),
             "claim_items": record.profile.claim_items,
             "claimed_items": {
                 item.item: item.claimed for item in (record.profile.item_findings or [])
@@ -127,7 +205,20 @@ def build_view(record, report: str = "", error: str = "") -> dict:
         else None,
         # 上传材料的正文解析结果：哪些真的读到了、哪些读不到、为什么
         "materials": profile_extra.get("material_facts", []) if not out_of_scope else [],
+        "unrecognized_claims": profile_extra.get("unrecognized_claims", []) if not out_of_scope else [],
         "material_summary": profile_extra.get("material_summary", {}) if not out_of_scope else {},
+        "facts": profile_extra.get('facts', []) if not out_of_scope else [],
+        "unquantified_items": profile_extra.get('unquantified_items', []) if not out_of_scope else [],
+        "editable_description": record.profile.description if record and record.profile and not out_of_scope else '',
+        "case_outline": profile_extra.get('case_outline', {}) if not out_of_scope else {},
+        "fact_guards": profile_extra.get('fact_guards', []) if not out_of_scope else [],
+        "contradictions": profile_extra.get('contradictions', []) if not out_of_scope else [],
+        "insurance": profile_extra.get('insurance') if not out_of_scope else None,
+        "fraud_review": profile_extra.get('fraud_review') if not out_of_scope else None,
+        "issues": record.extra.get('issues', []) if record and not out_of_scope else [],
+        "issue_debate": record.extra.get('issue_debate', []) if record and not out_of_scope else [],
+        "supplement_changes": record.extra.get('supplement_changes') if record and not out_of_scope else None,
+        "external_results": record.extra.get('external_results', []) if record and not out_of_scope else [],
         # 对外发送前的脱敏说明（哪些个人信息被打码）
         "redaction_note": profile_extra.get("redaction_note", "") if record else "",
         "sent_raw_text": bool(profile_extra.get("sent_raw_text")) if record else False,
@@ -143,7 +234,7 @@ def build_view(record, report: str = "", error: str = "") -> dict:
         # 成本与耗时：结论摘要末尾已含同一句话，这里再给一份结构化数据
         "cost": record.extra.get("cost") or {} if record else {},
         "report": report,
-        "findings": [asdict(item) for item in record.findings] if record else [],
+        "findings": [dict(asdict(item), id=item.finding_id) for item in record.findings] if record else [],
         "citations": [asdict(item) for item in record.citations] if record else [],
         "human_review": record.extra.get("human_review", []) if record else [],
         "human_channels": record.extra.get("human_channels", []) if record else [],
@@ -191,14 +282,17 @@ def _build_orchestrator(
         case_store=CaseStore.load(
             DATA / "cases.seed.json",
             DATA / "cases.official.json",
-            DATA / "real_cases.json",
+            [
+                DATA / "real_cases.json",
+                ROOT / "state/real_cases.json",
+            ],
         ),
         state_store=StateStore(ROOT / "state"),
         llm=llm,
         law_checker=checker,
         llm_configured=llm_configured,
         standards_store=StandardsStore.load(DATA / "standards.json"),
-        published_store=PublishedCaseStore.load(DATA / "cases.published.json"),
+        published_store=collection_service().published_store(PublishedCaseStore.load(DATA / "cases.published.json")),
     )
     orchestrator.subscribe(on_event)
     return orchestrator
@@ -250,6 +344,8 @@ def health_payload() -> dict:
         "last_run": last,
         "env_files": [str(item) for item in candidate_env_files()],
         "data_dir": str(user_root()),
+        # 本次启动的本地访问令牌：页面取回后放在请求头里。
+        "access_token": _ACCESS_TOKEN,
     }
 
 
@@ -327,6 +423,7 @@ def _run_task(
     request: dict | None = None,
     waive_all: bool = False,
     material_facts: list | None = None,
+    fact_reviews: dict | None = None,
 ) -> None:
     events: queue.Queue = TASKS[task_id]["events"]
 
@@ -360,9 +457,10 @@ def _run_task(
             # 「我」是谁取决于用户选的身份：责任方向的判断依赖它
             role=role,
         )
+        profile.extra['fact_reviews'] = dict(fact_reviews or {})
         if skip_reason:
             profile.extra["intake_note"] = skip_reason
-        else:
+        elif llm is not None:
             # 「这次会调用大模型」在开跑瞬间就已经确定，直接告诉前端，不等第一次调用返回
             orchestrator.bus.emit(
                 "llm_state",
@@ -404,6 +502,9 @@ def _run_task(
         )
         TASKS[task_id]["record"] = record
         TASKS[task_id]["report"] = orchestrator.render_report(record)
+        previous = TASKS[task_id].pop('previous_view', None)
+        if previous:
+            record.extra['supplement_changes'] = changes_between(previous, build_view(record))
         # 检查点存一份前端视图：服务重启后仍能取回这次任务的结果
         try:
             StateStore(ROOT / "state").save(
@@ -435,9 +536,12 @@ def _start_task(
     approved: bool = False,
     waive_all: bool = False,
     material_facts: list | None = None,
+    fact_reviews: dict | None = None,
 ) -> None:
     """启动（或重启）一次分析，重置事件队列供前端重新订阅。"""
 
+    if TASKS[task_id].get('record'):
+        TASKS[task_id]['previous_view'] = build_view(TASKS[task_id]['record'])
     TASKS[task_id]["events"] = queue.Queue()
     TASKS[task_id]["record"] = None
     TASKS[task_id]["report"] = ""
@@ -456,6 +560,7 @@ def _start_task(
         },
         # 材料正文解析结果随请求进检查点：补交轮次直接复用，不重复解析
         "material_facts": [dict(item) for item in (material_facts or [])],
+        "fact_reviews": dict(fact_reviews or {}),
     }
     TASKS[task_id]["request"] = request
     # 第 1 轮 = 初次提交；后续轮次由补交接口追加，避免重复计数
@@ -488,6 +593,7 @@ def _start_task(
             request,
             bool(waive_all),
             list(material_facts or []),
+            dict(fact_reviews or {}),
         ),
         daemon=True,
     ).start()
@@ -500,7 +606,100 @@ class Handler(BaseHTTPRequestHandler):
         return
 
     # ------------------------------------------------------------------ GET
+    def _reject(self, code: int, msg: str) -> None:
+        self.close_connection = True
+        self._json({"code": code, "msg": msg}, status=code)
+
+    def _cors_headers(self) -> None:
+        origin = self.headers.get("Origin")
+        if origin and _origin_allowed(origin, self.server.server_port):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        # 不回显任意来源：否则跨站可读本服务响应
+
+    def _origin_from_headers(self) -> bool:
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True   # 同源 fetch 通常不带 Origin
+        return _origin_allowed(origin, self.server.server_port)
+
+    def _need_token_for(self, path: str) -> bool:
+        """所有 API 数据接口要求会话认证，健康检查负责本机客户端引导。"""
+        if not path.startswith("/api/"):
+            return False
+        if path == "/api/health":
+            return False
+        return True
+
+    def _guard(self, need_token: bool = True) -> bool:
+        if not self._origin_from_headers():
+            self._reject(403, "跨站请求已拒绝")
+            return False
+        if need_token:
+            supplied = self.headers.get("X-Anli-Token") or ""
+            if not supplied:
+                try:
+                    cookie = SimpleCookie(self.headers.get("Cookie") or "")
+                    name = f"anli_session_{self.server.server_port}"
+                    supplied = cookie[name].value if name in cookie else ""
+                except CookieError:
+                    supplied = ""
+            if not _token_matches(supplied):
+                self._reject(403, "缺少或错误的本地访问令牌")
+                return False
+        return True
+
+    def _session_cookie(self) -> None:
+        self.send_header("Set-Cookie", f"anli_session_{self.server.server_port}={_ACCESS_TOKEN}; Path=/; HttpOnly; SameSite=Strict")
+
+    def _read_json_body(self) -> dict | None:
+        body = self._read_body()
+        if body is None:
+            return None
+        try:
+            payload = json.loads(body or b"{}")
+            if not isinstance(payload, dict):
+                raise ValueError("请求体必须是 JSON 对象")
+            for field in ("description", "note", "role", "region"):
+                if field in payload and not isinstance(payload[field], str):
+                    raise ValueError()
+            for field in ("files", "file_names", "confirmed", "waived"):
+                if field in payload and not isinstance(payload[field], list):
+                    raise ValueError()
+            if any(not isinstance(f, dict) for f in payload.get("files", [])):
+                raise ValueError()
+            if "quality" in payload and (not isinstance(payload["quality"], dict)
+                    or any(not isinstance(v, list) for v in payload["quality"].values())):
+                raise ValueError()
+            return payload
+        except ValueError:
+            self._reject(400, "请求体必须是合法 JSON 对象")
+            return None
+
+    def _read_body(self) -> bytes | None:
+        """带上限的请求体读取；超限直接 413，不给解析机会。"""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            self._reject(400, "Content-Length 非法")
+            return None
+        if length > MAX_BODY_BYTES:
+            self._reject(413, f"请求体超过 {MAX_BODY_BYTES // (1024 * 1024)}MB 限制")
+            return None
+        if length < 0:
+            self._reject(400, "Content-Length 非法")
+            return None
+        if length == 0:
+            return b""
+        try:
+            return self.rfile.read(length)
+        except Exception:  # noqa: BLE001
+            self._reject(400, "请求体读取失败")
+            return None
+
     def do_GET(self) -> None:  # noqa: N802
+        if not self._guard(need_token=self._need_token_for(self.path.split("?")[0])):
+            return
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             self._send_text(render_index(), "text/html; charset=utf-8")
@@ -526,23 +725,131 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"code": 0, "schema": QUALITY_QUESTIONS})
         elif path == "/api/regions":
             self._json({"code": 0, "default": DEFAULT_REGION, "regions": REGIONS})
-        elif path.startswith("/api/tasks/") and path.endswith("/stream"):
-            self._stream(path.split("/")[3])
-        elif path.startswith("/api/tasks/") and path.endswith("/export"):
-            self._export(path.split("/")[3])
+        elif path == "/api/collection":
+            self._json({'code': 0, **collection_service().overview()})
+        elif path == "/api/library":
+            params = parse_qs(urlparse(self.path).query)
+            try:
+                lower = int(params['year_from'][0]) if params.get('year_from') else None
+                upper = int(params['year_to'][0]) if params.get('year_to') else None
+                rows = search_cases(collection_service().records(), params.get('q', [''])[0], params.get('cause', [''])[0], params.get('region', [''])[0], params.get('court', [''])[0], lower, upper, params.get('stage', [''])[0])
+                self._json({'code': 0, 'cases': rows})
+            except ValueError as error:
+                self._json({'code':400, 'msg':str(error)}, status=400)
+        elif path == '/api/case-review':
+            records = CaseReviewService(ROOT/'state').list()
+            self._json({'code': 0, 'records': records})
+        elif path == '/api/external-sources':
+            self._json({'code': 0, 'sources': ExternalSources(ROOT).status()})
+        elif path == '/api/history':
+            paths = sorted((ROOT/'state').glob('*.json'), key=lambda p: p.stat().st_mtime, reverse=True)[:60]
+            history = []
+            for item in paths:
+                saved = StateStore(ROOT/'state').load(item.stem)
+                view = ((saved or {}).get('payload') or {}).get('view') or {}
+                if view:
+                    history.append({'task_id': item.stem, 'state': view.get('state'),
+                                    'cause': (view.get('understanding') or {}).get('cause', '未分类'),
+                                    'summary': str(view.get('summary', ''))[:120]})
+            self._json({'code': 0, 'history': history})
+        elif path == "/api/library/download":
+            archive = DATA / 'collected_sources_seed.zip'
+            if archive.is_file():
+                self._send_file(archive, 'application/zip')
+            else:
+                self._json({'code': 404, 'msg': '原文数据包不存在'}, status=404)
+        elif path.startswith('/api/collection/'):
+            job_id = path.split('/')[3]
+            job = collection_service().job(job_id)
+            if job is None:
+                self._json({'code': 404, 'msg': '采集任务不存在'}, status=404)
+            elif path.endswith('/download'):
+                archive = collection_service().jobs / job_id / 'sources.zip'
+                if archive.is_file():
+                    self._send_file(archive, 'application/zip')
+                else:
+                    self._json({'code': 404, 'msg': '数据包尚未生成'}, status=404)
+            else:
+                self._json({'code': 0, **job})
         elif path.startswith("/api/tasks/"):
-            self._task(path.split("/")[3])
+            parsed = _split_task_path(path)
+            if parsed is None:
+                self._json({"code": 400, "msg": "非法任务号"}, status=400)
+                return
+            task_id, action = parsed
+            if action == "stream":
+                self._stream(task_id)
+            elif action == "export":
+                self._export(task_id)
+            elif action == "":
+                self._task(task_id)
+            elif action == 'workspace':
+                self._workspace(task_id)
+            elif action == 'material':
+                self._material_download(task_id)
+            else:
+                self._json({"code": 404, "msg": "未找到"}, status=404)
+            return
         else:
             self._json({"code": 404, "msg": "未找到"}, status=404)
 
     # ------------------------------------------------------------------ POST
     def do_POST(self) -> None:  # noqa: N802
-        path = self.path.split("?")[0]
-        if path.startswith("/api/tasks/") and path.endswith("/evidence"):
-            self._continue_with_evidence(path.split("/")[3])
+        if not self._guard():
             return
-        if path.startswith("/api/tasks/") and path.endswith("/approve"):
-            self._approve(path.split("/")[3])
+        path = self.path.split("?")[0]
+        if path == '/api/collection':
+            origin = self.headers.get('Origin')
+            if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                self._json({'code': 403, 'msg': '请从本地工作台启动采集'}, status=403)
+                return
+            try:
+                length = int(self.headers.get('Content-Length') or 0)
+                if not 0 < length <= 4096:
+                    raise ValueError('请求过大或为空')
+                payload = json.loads(self.rfile.read(length))
+                if not isinstance(payload, dict) or not isinstance(payload.get('refresh', False), bool):
+                    raise ValueError('采集参数无效')
+                job = collection_service().start(payload.get('sources'), payload.get('mode', 'auto'), payload.get('refresh', False))
+            except (ValueError, TypeError) as error:
+                self._json({'code': 400, 'msg': str(error)}, status=400)
+                return
+            self._json({'code': 0, **job}, status=202)
+            return
+        path = self.path.split("?")[0]
+        if path == '/api/case-review' or path.startswith('/api/case-review/'):
+            payload = self._read_json_body()
+            if payload is None:
+                return
+            try:
+                service = CaseReviewService(ROOT/'state')
+                data = service.submit(payload) if path == '/api/case-review' else service.verify(path.split('/')[3], payload)
+                self._json({'code': 0, 'record': data})
+            except (ValueError, TypeError, AttributeError) as error:
+                self._json({'code': 400, 'msg': str(error)}, status=400)
+            return
+        if path.startswith('/api/collection/') and path.endswith('/resume'):
+            try:
+                self._json({'code': 0, **collection_service().resume(path.split('/')[3])}, status=202)
+            except ValueError as error:
+                self._json({'code': 400, 'msg': str(error)}, status=400)
+            return
+        if path.startswith("/api/tasks/"):
+            parsed = _split_task_path(path)
+            if parsed is None:
+                self._json({"code": 400, "msg": "非法任务号"}, status=400)
+                return
+            task_id, action = parsed
+            if action == 'workspace':
+                self._workspace(task_id, save=True)
+                return
+            if action == "evidence":
+                self._continue_with_evidence(task_id)
+                return
+            if action == "approve":
+                self._approve(task_id)
+                return
+            self._json({"code": 404, "msg": "未找到"}, status=404)
             return
         if path != "/api/tasks":
             self._json({"code": 404, "msg": "未找到"}, status=404)
@@ -550,11 +857,20 @@ class Handler(BaseHTTPRequestHandler):
         payload = self._read_json_body()
         if payload is None:
             return
+        if not isinstance(payload.get("description", ""), str):
+            self._reject(400, "案情描述必须是文本")
+            return
         description = (payload.get("description") or "").strip()
         file_names = payload.get("file_names") or []
         files = payload.get("files") or []
         role = payload.get("role", Role.CLAIMANT.value)
-        expectation = float(payload.get("expectation") or 0)
+        try:
+            expectation = float(payload.get("expectation") or 0)
+            if not math.isfinite(expectation) or expectation < 0:
+                raise ValueError()
+        except (TypeError, ValueError):
+            self._reject(400, "金额必须是非负有限数值")
+            return
         region = normalize_region((payload.get("region") or "")[:20])
         if role not in {item.value for item in Role}:
             self._json({"code": 400, "msg": "未知身份"}, status=400)
@@ -564,7 +880,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         task_id = uuid.uuid4().hex[:12]
-        TASKS[task_id] = {"events": queue.Queue(), "record": None, "report": ""}
+        _remember_task(task_id, {"events": queue.Queue(), "record": None, "report": ""})
         saved = self._save_uploads(task_id, files)
         if saved.get("error"):
             self._json({"code": 400, "msg": saved["error"]}, status=400)
@@ -590,40 +906,9 @@ class Handler(BaseHTTPRequestHandler):
         )
         self._json({"code": 0, "task_id": task_id})
 
-    def _valid_task_id(self, task_id: str) -> bool:
-        if not TASK_ID_PATTERN.match(task_id or ""):
-            self._json({"code": 400, "msg": "非法任务号"}, status=400)
-            return False
-        return True
-
-    def _read_json_body(self) -> dict | None:
-        raw_len = self.headers.get("Content-Length") or "0"
-        try:
-            length = int(raw_len)
-        except ValueError:
-            self._json({"code": 400, "msg": "无效请求长度"}, status=400)
-            return None
-        if length < 0:
-            self._json({"code": 400, "msg": "无效请求长度"}, status=400)
-            return None
-        if length > MAX_REQUEST_BODY_BYTES:
-            self._json({"code": 413, "msg": "请求体超过 16MB 限制"}, status=413)
-            return None
-        try:
-            data = json.loads(self.rfile.read(length) or b"{}")
-        except (ValueError, UnicodeDecodeError):
-            self._json({"code": 400, "msg": "请求体不是有效 JSON"}, status=400)
-            return None
-        if not isinstance(data, dict):
-            self._json({"code": 400, "msg": "请求体必须为 JSON 对象"}, status=400)
-            return None
-        return data
-
     def _approve(self, task_id: str) -> None:
         """用户确认风险后继续：重跑一次，这次不再被转人工闸门拦住。"""
 
-        if not self._valid_task_id(task_id):
-            return
         task = TASKS.get(task_id)
         out_of_scope = False
         if task and "request" in task:
@@ -638,13 +923,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"code": 404, "msg": "任务不存在"}, status=404)
                 return
             out_of_scope = bool(view.get("out_of_scope"))
-            TASKS[task_id] = {
-                "events": queue.Queue(),
-                "record": None,
-                "report": "",
-                "request": request,
-            }
-            task = TASKS[task_id]
+            task = _remember_task(
+                task_id,
+                {
+                    "events": queue.Queue(),
+                    "record": None,
+                    "report": "",
+                    "request": request,
+                },
+            )
         if out_of_scope:
             self._json(
                 {"code": 400, "msg": "该案情超出覆盖范围，不能继续分析"}, status=400
@@ -654,6 +941,7 @@ class Handler(BaseHTTPRequestHandler):
         if payload is None:
             return
         request = dict(task["request"])
+        task['previous_view'] = build_view(task['record']) if task.get('record') else {}
         request["approved"] = True
         note = (payload.get("note") or "").strip()
         if note:
@@ -664,11 +952,18 @@ class Handler(BaseHTTPRequestHandler):
     def _continue_with_evidence(self, task_id: str) -> None:
         """用户补交材料后，带着更完整的证据链重算一次。"""
 
-        if not self._valid_task_id(task_id):
-            return
         task = TASKS.get(task_id)
+        if not task:
+            checkpoint = _load_checkpoint_payload(task_id)
+            if checkpoint and checkpoint.get('request') and checkpoint.get('view'):
+                view = checkpoint['view']
+                task = _remember_task(task_id, {'events': queue.Queue(), 'record': None, 'report': view.get('report', ''),
+                    'request': checkpoint['request'], 'rounds': list(view.get('rounds') or []), 'previous_view': view, 'restored': True})
         if not task or "request" not in task:
             self._json({"code": 404, "msg": "任务不存在"}, status=404)
+            return
+        if task.get('record') is None and not task.get('restored'):
+            self._json({'code':409, 'msg':'本轮仍在分析，请完成后再补充，避免覆盖进行中的任务'}, status=409)
             return
         rounds = task.get("rounds") or []
         if len(rounds) >= MAX_ROUNDS:
@@ -684,11 +979,24 @@ class Handler(BaseHTTPRequestHandler):
         payload = self._read_json_body()
         if payload is None:
             return
+        from .fact_review import validate_reviews
+        current_view = build_view(task['record']) if task.get('record') else task.get('previous_view', {})
+        try:
+            reviews = validate_reviews(payload.get('fact_reviews', {}), {f['id'] for f in current_view.get('facts', [])})
+            replacement = payload.get('replacement_description')
+            if replacement is not None and (not isinstance(replacement, str) or not replacement.strip() or len(replacement)>12000):
+                raise ValueError('修改后的案情需为1至12000字的文本')
+        except ValueError as error:
+            self._json({'code':400, 'msg':str(error)}, status=400)
+            return
         saved = self._save_uploads(task_id, payload.get("files") or [])
         if saved.get("error"):
             self._json({"code": 400, "msg": saved["error"]}, status=400)
             return
         request = dict(task["request"])
+        request['fact_reviews'] = {**request.get('fact_reviews', {}), **reviews}
+        if replacement is not None:
+            request['description'] = replacement.strip()
         request["evidence_names"] = list(request.get("evidence_names") or []) + list(
             saved.get("names") or []
         )
@@ -696,9 +1004,8 @@ class Handler(BaseHTTPRequestHandler):
         existing_facts = list(request.get("material_facts") or [])
         known_names = {str(item.get("name")) for item in existing_facts}
         for fact in saved.get("facts") or []:
-            if str(fact.get("name")) not in known_names:
-                existing_facts.append(fact)
-                known_names.add(str(fact.get("name")))
+            # 同名新材料也保留：旧文件并未被覆盖，不能仅按用户文件名丢弃解析结果。
+            existing_facts.append(fact)
         request["material_facts"] = existing_facts
         confirmed = list(request.get("confirmed_evidence") or []) + [
             str(name) for name in (payload.get("confirmed") or [])
@@ -735,10 +1042,14 @@ class Handler(BaseHTTPRequestHandler):
                 "files": list(saved.get("names") or []),
                 "confirmed": [str(name) for name in (payload.get("confirmed") or [])],
                 "waived": bool(payload.get("waive_all")),
+                "fact_reviews": reviews,
+                "replaced_description": replacement is not None,
+                "previous_description": task['request']['description'] if replacement is not None else '',
                 "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             }
         )
         task["rounds"] = rounds
+        task.pop('restored', None)
         _start_task(task_id, **request)
         self._json({"code": 0, "task_id": task_id})
 
@@ -775,20 +1086,67 @@ class Handler(BaseHTTPRequestHandler):
             total += len(raw)
             if total > MAX_UPLOAD_BYTES:
                 return {"error": "上传材料总体积超过 8MB 限制"}
-            safe = "".join(ch for ch in name if ch not in '\\/:*?"<>|') or "材料"
-            target = upload_dir / safe
-            if target.exists():
-                # 同名材料不能互相覆盖，否则用户以为都交了、实际只剩最后一份
-                target = upload_dir / f"{target.stem}-{len(names) + 1}{target.suffix}"
+            upload_id = uuid.uuid4().hex
+            suffix = Path(name).suffix.lower()
+            suffix = suffix if re.fullmatch(r'\.[a-z0-9]{1,10}', suffix) else '.bin'
+            target = upload_dir / (upload_id+suffix)
             target.write_bytes(raw)
             names.append(name)
-            facts.append(parse_material(target, name).to_dict())
+            parsed = parse_material(target, name)
+            parsed.upload_id, parsed.storage_name = upload_id, target.name
+            facts.append(parsed.to_dict())
         return {"names": names, "facts": facts}
 
-    # ------------------------------------------------------------------ 内部
-    def _stream(self, task_id: str) -> None:
-        if not self._valid_task_id(task_id):
+    def _material_download(self, task_id):
+        material_id = parse_qs(urlparse(self.path).query).get('id', [''])[0]
+        if not re.fullmatch(r'[0-9a-f]{32}', material_id):
+            self._json({'code':400, 'msg':'材料编号无效'}, status=400)
             return
+        task = TASKS.get(task_id) or {}
+        request = task.get('request') or (_load_checkpoint_payload(task_id) or {}).get('request', {})
+        material = next((f for f in request.get('material_facts', []) if f.get('upload_id') == material_id), None)
+        storage = material.get('storage_name', '') if material else ''
+        if not re.fullmatch(re.escape(material_id)+r'\.[a-z0-9]{1,10}', storage):
+            self._json({'code':404, 'msg':'材料不属于本任务或原文件索引缺失'}, status=404)
+            return
+        directory = (ROOT/'cases'/task_id/'uploads').resolve()
+        path = (directory/storage).resolve()
+        if path.parent != directory or not path.is_file():
+            self._json({'code':404, 'msg':'原文件已不在本机目录'}, status=404)
+            return
+        raw = path.read_bytes()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Content-Disposition', "attachment; filename=material.bin; filename*=UTF-8''"+_urlquote(str(material['name'])))
+        self.send_header('Content-Length', str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    # ------------------------------------------------------------------ 内部
+    def _workspace(self, task_id, save=False):
+        task = TASKS.get(task_id) or {}
+        saved = StateStore(ROOT/'state').load(task_id) or {}
+        view = build_view(task['record'], task.get('report', '')) if task.get('record') else (saved.get('payload') or {}).get('view')
+        if not view:
+            self._json({'code': 404, 'msg': '任务不存在'}, status=404)
+            return
+        store = WorkStore(ROOT/'state/workspaces')
+        try:
+            if save:
+                payload = self._read_json_body()
+                if payload is None:
+                    return
+                data = store.save(task_id, payload, view.get('report', ''), view.get('strategies', []))
+            else:
+                data = store.load(task_id, view.get('report', ''), view.get('strategies', []))
+            self._json({'code': 0, **data})
+        except FileExistsError as error:
+            self._json({'code': 409, 'msg': str(error)}, status=409)
+        except ValueError as error:
+            self._json({'code': 400, 'msg': str(error)}, status=400)
+
+    def _stream(self, task_id: str) -> None:
         task = TASKS.get(task_id)
         if not task:
             self._json({"code": 404, "msg": "任务不存在"}, status=404)
@@ -820,8 +1178,6 @@ class Handler(BaseHTTPRequestHandler):
         用户不需要因为"重启过"而重新跑一遍。
         """
 
-        if not self._valid_task_id(task_id):
-            return
         fmt = (
             parse_qs(urlparse(self.path).query).get("format", ["docx"])[0].lower().strip()
         )
@@ -876,7 +1232,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _task(self, task_id: str) -> None:
-        if not self._valid_task_id(task_id):
+        if not TASK_ID_PATTERN.match(task_id or ""):
+            self._json({"code": 400, "msg": "非法任务号"}, status=400)
             return
         task = TASKS.get(task_id)
         if not task:
@@ -939,6 +1296,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if self.path.split("?")[0] == "/api/health" and status == 200:
+            self._session_cookie()
+        self.send_header("Cache-Control", "no-store")
+        self._cors_headers()
         self.end_headers()
         self.wfile.write(body)
 
@@ -948,6 +1309,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Cache-Control", "no-store, must-revalidate")
         self.send_header("Content-Length", str(len(body)))
+        if self.path.split("?")[0] in ("/", "/index.html"):
+            self._session_cookie()
+        self._cors_headers()
         self.end_headers()
         self.wfile.write(body)
 
@@ -972,6 +1336,8 @@ def main(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) -
         return
 
     url = f"http://{host}:{port}"
+    from .collection import write_json
+    write_json(ROOT / 'state/service.json', {'url': url, 'pid': os.getpid(), 'version': __version__})
     print(f"案理服务已启动：{url}")
     print(f"页面与数据目录：{user_root()}")
     print("保持本窗口开着；关闭窗口即停止服务。")
@@ -981,6 +1347,8 @@ def main(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) -
         server.serve_forever()
     except KeyboardInterrupt:
         print("已停止服务。")
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":  # pragma: no cover

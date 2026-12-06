@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import json
+import math
 import statistics
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -62,9 +63,9 @@ class RealCase:
                 issues.append(f"{name} 不能为空")
         if not isinstance(self.year, int) or not 1990 <= self.year <= 2100:
             issues.append("year 必须是 1990–2100 的整数")
-        if not isinstance(self.total_amount, (int, float)) or self.total_amount <= 0:
+        if isinstance(self.total_amount, bool) or not isinstance(self.total_amount, (int, float)) or not math.isfinite(self.total_amount) or self.total_amount <= 0:
             issues.append("total_amount 必须是大于 0 的数值")
-        if not isinstance(self.responsibility_ratio, (int, float)) or not 0 < self.responsibility_ratio <= 1:
+        if isinstance(self.responsibility_ratio, bool) or not isinstance(self.responsibility_ratio, (int, float)) or not math.isfinite(self.responsibility_ratio) or not 0 < self.responsibility_ratio <= 1:
             issues.append("responsibility_ratio 必须在 (0, 1] 区间")
         if self.court_level not in COURT_LEVELS:
             issues.append(f"court_level 必须是 {sorted(COURT_LEVELS)} 之一")

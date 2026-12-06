@@ -32,6 +32,22 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+
+def _local_auth_headers(base, extra=None):
+    """本地服务认证：从 /api/health 取一次性令牌（安全融合后的服务端要求）。"""
+    import json as _json
+    import urllib.request as _rq
+    try:
+        with _rq.urlopen(base.rstrip("/") + "/api/health", timeout=10) as resp:
+            token = (_json.loads(resp.read().decode("utf-8")) or {}).get("access_token") or ""
+    except Exception:  # noqa: BLE001
+        token = ""
+    headers = dict(extra or {})
+    if token:
+        headers["X-Anli-Token"] = token
+    return headers
+
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,7 +56,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # 末尾一句把"手上已有哪些材料"写死：否则"哪些材料已在手"由模型抽取，重复运行会出现
 # 不同证据充分度（观察过 62%／80%／86%），展示与截图就不稳定。
 DEMO_DESCRIPTION = (
-    "6月10号我骑电动车被一辆小轿车撞了，交警出了事故认定书，对方主要责任。"
+    "2026年6月10号我骑电动车被一辆小轿车撞了，交警出了事故认定书，对方主要责任。"
     "门诊治疗花了医疗费3200元，因为养伤误工费大概1800元，请护工花了护理费900元，"
     "打车去医院的交通费300元，医生说要补充营养，营养费400元。我想要对方一共赔我12000元。"
     "现在我手上只有事故认定书、医疗费票据和误工证明这三样，护理费、交通费、营养费的票据都还没找到，"
@@ -56,7 +72,7 @@ def post_json(base: str, path: str, payload: dict, timeout: int = 60) -> dict:
     request = urllib.request.Request(
         base + path,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json;charset=utf-8"},
+        headers=_local_auth_headers(base, {"Content-Type": "application/json;charset=utf-8"}),
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -64,7 +80,8 @@ def post_json(base: str, path: str, payload: dict, timeout: int = 60) -> dict:
 
 
 def get_bytes(base: str, path: str, timeout: int = 120) -> bytes:
-    with urllib.request.urlopen(base + path, timeout=timeout) as response:
+    request = urllib.request.Request(base + path, headers=_local_auth_headers(base))
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read()
 
 
@@ -77,7 +94,7 @@ def stream_events(base: str, task_id: str, timeout: int) -> list[dict]:
 
     events: list[dict] = []
     started = time.monotonic()
-    request = urllib.request.Request(base + f"/api/tasks/{task_id}/stream")
+    request = urllib.request.Request(base + f"/api/tasks/{task_id}/stream", headers=_local_auth_headers(base))
     pending_type: str | None = None
     with urllib.request.urlopen(request, timeout=timeout) as response:
         for raw in response:

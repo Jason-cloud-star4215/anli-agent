@@ -8,6 +8,8 @@
 import base64
 import tempfile
 import unittest
+import io
+from unittest.mock import patch
 from pathlib import Path
 
 import anli.web as web
@@ -44,7 +46,8 @@ class UploadsTest(unittest.TestCase):
         self.assertEqual(result["names"], ["../医疗费发票.jpg"])
         written = list((self.root / "cases" / "t-1" / "uploads").iterdir())
         self.assertEqual(len(written), 1)
-        self.assertEqual(written[0].name, "..医疗费发票.jpg")
+        self.assertRegex(written[0].name, r'^[0-9a-f]{32}\.jpg$')
+        self.assertEqual(result['facts'][0]['storage_name'], written[0].name)
         self.assertEqual(written[0].read_bytes(), b"fake-jpg-bytes")
 
     def test_mixed_entries_and_empty_name_fall_back(self):
@@ -59,6 +62,30 @@ class UploadsTest(unittest.TestCase):
         payload = base64.b64encode(b"x" * (web.MAX_UPLOAD_BYTES + 1)).decode("ascii")
         result = self.save([{"name": "大文件.zip", "data": payload}])
         self.assertIn("8MB", result.get("error", ""))
+
+    def test_same_name_materials_keep_distinct_originals_and_fact_ids(self):
+        from anli.fact_review import fact_id
+        result = self.save([{'name':'同名.txt','data':base64.b64encode(value).decode()} for value in (b'first',b'second')])
+        first, second = result['facts']
+        self.assertNotEqual(first['upload_id'], second['upload_id'])
+        directory = self.root/'cases'/'t-1'/'uploads'
+        self.assertEqual((directory/first['storage_name']).read_bytes(),b'first')
+        self.assertEqual((directory/second['storage_name']).read_bytes(),b'second')
+        self.assertNotEqual(fact_id('同名.txt','第一段','内容',first['upload_id']), fact_id('同名.txt','第一段','内容',second['upload_id']))
+
+    def test_original_download_uses_own_task_index_and_saved_checkpoint(self):
+        result = self.save([{'name':'原件.txt','data':base64.b64encode(b'original bytes').decode()}])
+        material = result['facts'][0]
+        handler = object.__new__(web.Handler)
+        handler.path = '/api/tasks/t-1/material?id='+material['upload_id']
+        handler.wfile = io.BytesIO()
+        with patch.dict(web.TASKS,{},clear=True), patch.object(web,'_load_checkpoint_payload',return_value={'request':{'material_facts':[material]}}), patch.object(handler,'send_response') as response, patch.object(handler,'send_header'), patch.object(handler,'end_headers'):
+            handler._material_download('t-1')
+        self.assertEqual(response.call_args.args[0],200)
+        self.assertEqual(handler.wfile.getvalue(),b'original bytes')
+        with patch.dict(web.TASKS,{'t-2':{'request':{'material_facts':[]}}},clear=True), patch.object(handler,'_json') as reply:
+            handler._material_download('t-2')
+        self.assertEqual(reply.call_args.kwargs['status'],404)
 
 
 if __name__ == "__main__":

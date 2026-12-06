@@ -15,14 +15,14 @@ class PackIncludeTest(unittest.TestCase):
         self.assertTrue((pack.ROOT / "实证案例录入指南.md").exists())
 
     def test_intro_and_probe_docs_are_shipped(self):
-        """介绍文档与数据源侦察结论都要跟着发放包走，方便直接给人看。"""
+        """数据源侦察结论与信任说明要跟着提交集走，方便直接给人看。"""
 
-        for name in ("案理-产品介绍.md", "R3-数据源侦察.md"):
+        for name in ("R3-数据源侦察.md", "TRUST.md"):
             self.assertIn(name, pack.INCLUDE_FILES)
             self.assertTrue((pack.ROOT / name).exists(), name)
 
     def test_constitution_docs_are_shipped(self):
-        for name in ("README.md", "PRD.md", "PROGRESS.md", "DEMO_SCRIPT.md"):
+        for name in ("README.md", "PRD.md", "DEMO_SCRIPT.md"):
             self.assertIn(name, pack.INCLUDE_FILES)
 
     def test_env_file_never_packed(self):

@@ -1,13 +1,8 @@
-"""逐项认定：按法院的裁判逻辑判断每一项能不能支持、按什么标准算。
+"""逐项材料条件计算。持有材料不等于真实性、关联性或责任已经核验。
 
-不使用「主张金额 × 证据系数」这种打折算法。法院不会因为证据不足就把 3200 元判成 1920 元，
-而是逐项处理：
-
-1. 有凭证、能核实的 → 按凭证金额全额认定；
-2. 事实存在但缺凭证、而法律规定了计算标准的 → 按法定标准计算（需参数，如误工天数、当地工资标准）；
-3. 既无证据又无法定标准的 → 不予支持（归零）。
-
-细节问题的作用也随之改变：它决定走哪条路径，而不是打个折扣。
+supported 表示可列出待核计算基数；standard 表示还缺条件或参数；
+unsupported 表示现有材料尚不能形成计算。均不表示法院的支持结论。
+材料齐备度只用于提示补证，不用于按比例折算赔偿金额。
 """
 
 from __future__ import annotations
@@ -15,9 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 STATUS_LABEL = {
-    "supported": "可以支持",
-    "standard": "需按法定标准计算",
-    "unsupported": "可能不予支持",
+    "supported": "可列待核计算基数",
+    "standard": "条件或参数待核",
+    "unsupported": "现有材料尚不能计入",
 }
 
 
@@ -43,13 +38,13 @@ def _medical(item, amount, strong, weak, answers) -> ItemFinding:
     if _has(strong, "医疗费票据"):
         return ItemFinding(
             item, amount, "supported", amount,
-            "有医疗费票据，按医疗机构收款凭证金额认定",
+            "陈述持有医疗费票据，暂列费用基数；需结合病历核对本次治疗、必要性及原件",
             required=["医疗费票据"],
         )
     if _has(strong, "病历"):
         return ItemFinding(
             item, amount, "standard", 0.0,
-            "有病历能证明治疗发生，但没有费用凭证",
+            "陈述持有病历，治疗事实与本案关联仍待核对，缺费用凭证",
             required=["医疗费票据", "病历"],
             standard="需用医疗机构出具的费用清单或对方认可来确定实际支出",
             missing_params=["医院费用清单或盖章的费用明细"],
@@ -69,7 +64,7 @@ def _lost_income(item, amount, strong, weak, answers) -> ItemFinding:
     if has_proof and (has_flow or "amount" in detail):
         return ItemFinding(
             item, amount, "supported", amount,
-            "有误工证明并能量化收入减少，按实际减少的收入认定",
+            "陈述持有误工证明与收入材料，暂列收入损失基数；实际减少、误工期限与本案因果仍待核",
             required=["误工证明", "工资流水"],
         )
     if has_proof:
@@ -92,13 +87,13 @@ def _nursing(item, amount, strong, weak, answers) -> ItemFinding:
     if _has(strong, "护理费票据"):
         return ItemFinding(
             item, amount, "supported", amount,
-            "有护理费发票或服务协议，按实际支出认定",
+            "陈述持有护理费票据，暂列支出基数；护理必要性、人数、期限与本案关联仍待核",
             required=["护理费票据"],
         )
     if _has(strong, "病历"):
         return ItemFinding(
             item, amount, "standard", 0.0,
-            "有医嘱或病历显示需要护理，但无护理费凭证",
+            "陈述持有病历，尚不能据材料名称确定需要护理，缺护理依据及费用凭证",
             required=["护理费票据", "病历"],
             standard="参照当地护工从事同等级别护理的劳务报酬标准 × 护理期限计算",
             missing_params=["护理期限", "当地护工劳务报酬标准"],
@@ -114,7 +109,7 @@ def _transport(item, amount, strong, weak, answers) -> ItemFinding:
     if _has(strong, "交通费票据"):
         return ItemFinding(
             item, amount, "supported", amount,
-            "有与就医对应的交通票据，按票据认定",
+            "陈述持有交通票据，暂列费用基数；就医地点、时间、人数与票据对应仍待核",
             required=["交通费票据"],
         )
     return ItemFinding(
@@ -129,7 +124,7 @@ def _nutrition(item, amount, strong, weak, answers) -> ItemFinding:
     if _has(strong, "医嘱营养证明"):
         return ItemFinding(
             item, amount, "standard", 0.0,
-            "有病历或诊断证明写明需要加强营养",
+            "陈述持有营养医嘱材料，具体内容、营养必要性及期限待核",
             required=["医嘱营养证明"],
             standard="根据医嘱与伤情，按当地标准酌定营养期与每日金额",
             missing_params=["营养期", "当地营养费标准"],
@@ -163,7 +158,7 @@ def _goods_price(item, amount, strong, weak, answers) -> ItemFinding:
     if _has(strong, "订单截图"):
         return ItemFinding(
             item, amount, "supported", amount,
-            "有订单凭证，按实际支付价款认定",
+            "据订单陈述核对交易价款；这里只列退款基础金额，退货、解除或其他退款依据仍需核对，不自动认定应退款",
             required=["订单截图"],
         )
     return ItemFinding(
@@ -178,9 +173,11 @@ def _punitive(item, amount, strong, weak, answers) -> ItemFinding:
     has_ad = _has(strong, "商品宣传页面")
     if has_talk and has_ad:
         return ItemFinding(
-            item, amount, "supported", amount,
-            "有宣传页面与沟通记录，欺诈要件有证据支撑",
+            item, amount, "standard", 0.0,
+            "有宣传页面与沟通记录，但尚未核验虚假内容、经营者知情及购买因果；不自动计入惩罚性赔偿",
             required=["聊天记录", "商品宣传页面"],
+            standard="欺诈成立后增加价款三倍赔偿，不足500元为500元；退款依据另核",
+            missing_params=["生活消费关系", "具体虚假或隐瞒内容", "经营者知情或故意", "购买决定的因果联系及反证"],
         )
     if has_talk or has_ad:
         return ItemFinding(
@@ -188,7 +185,7 @@ def _punitive(item, amount, strong, weak, answers) -> ItemFinding:
             "有部分证据，但欺诈要件尚不完整",
             required=["聊天记录", "商品宣传页面"],
             standard="需证明经营者存在虚假或误导性陈述且具有主观故意，方可按价款三倍计算",
-            missing_params=["能证明虚假宣传的页面或记录", "官方检测报告或平台认定"],
+            missing_params=["具体虚假内容及经营者知情", "购买因果、生活消费关系及反证"],
         )
     return ItemFinding(
         item, amount, "unsupported", 0.0,
@@ -202,7 +199,7 @@ def _wage(item, amount, strong, weak, answers) -> ItemFinding:
     if _has(strong, "工资流水"):
         return ItemFinding(
             item, amount, "supported", amount,
-            "有工资流水，按实际发放情况认定",
+            "陈述持有工资流水，暂列工资请求基数；工资约定、出勤、已付与欠付或加班情况待核",
             required=["工资流水"],
         )
     return ItemFinding(
@@ -247,8 +244,8 @@ ASSESSORS = {
 def _default(item, amount, strong, weak, answers) -> ItemFinding:
     if strong:
         return ItemFinding(
-            item, amount, "supported", amount,
-            "有材料支撑，按主张金额认定（需人工复核）",
+            item, amount, "standard", 0.0,
+            "现有材料名称不能证明该项目金额，需定位相关事实、凭证与计算依据",
         )
     return ItemFinding(
         item, amount, "unsupported", 0.0,
@@ -272,7 +269,7 @@ def assess_items(
 
 
 def sufficiency(findings: list[ItemFinding]) -> float:
-    """材料齐备度：按主张金额加权，1 表示每一项都有材料支撑。"""
+    """材料齐备度：按主张金额加权，1 仅表示每一项均陈述持有对应材料，不代表已证明事实。"""
 
     if not findings:
         # 一项金额都没有时，谈不上「齐备」，不能给满分

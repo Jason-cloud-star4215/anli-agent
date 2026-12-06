@@ -40,7 +40,24 @@ def _support_sentence(assessment: FeasibilityAssessment | None, blocked: list[st
     )
     if assessment is None:
         return "2. 可支持金额需在补齐材料后评估；" + tail
-    return f"2. 按现有材料，可支持金额约为 {_amount(assessment.legal_cap)}；" + tail
+    return f"2. 已列项目的材料条件计算基数约为 {_amount(assessment.legal_cap)}，不等于已经认定可支持；" + tail
+
+
+def _claimed_items(profile: CaseProfile) -> dict[str, float]:
+    """原始逐项主张，不把按标准算出的支持金额当成原始诉讼请求。"""
+    items = {f.item: float(f.claimed) for f in (profile.item_findings or []) if isinstance(f.claimed, (int, float))}
+    for item, amount in profile.claim_items.items():
+        if isinstance(amount, (int, float)):
+            items.setdefault(item, float(amount))
+    for item, info in (profile.blocked_items or {}).items():
+        amount = info.get("amount")
+        if isinstance(amount, (int, float)):
+            items.setdefault(item, float(amount))
+    return items
+
+
+def _money(value: float) -> str:
+    return f"{value:,.2f}".rstrip("0").rstrip(".")
 
 
 def _claim_lines(profile: CaseProfile) -> list[str]:
@@ -48,19 +65,9 @@ def _claim_lines(profile: CaseProfile) -> list[str]:
     「合计 12,000 元（明细：仅医疗费）」会让读者以为其他项目没主张过。"""
 
     lines: list[str] = []
-    for item, amount in profile.claim_items.items():
-        if isinstance(amount, (int, float)):
-            lines.append(f"{item} {amount:,.0f} 元")
-        else:
-            lines.append(f"{item}（金额待补充）")
-    for item, info in (profile.blocked_items or {}).items():
-        if item in profile.claim_items:
-            continue
-        amount = info.get("amount")
-        if isinstance(amount, (int, float)) and amount:
-            lines.append(f"{item} {amount:,.0f} 元（待补证后另行主张）")
-        else:
-            lines.append(f"{item}（金额待补充）")
+    for item, amount in _claimed_items(profile).items():
+        suffix = "（待补证后另行主张）" if item in (profile.blocked_items or {}) else ""
+        lines.append(f"{item} {_money(amount)} 元{suffix}")
     return lines
 
 
@@ -128,7 +135,7 @@ def render_document(
 def render_complaint(profile: CaseProfile, assessment: FeasibilityAssessment | None) -> str:
     """民事起诉状草稿（主张方）。法院名称留占位符，不编造管辖。"""
 
-    claim_total = assessment.expectation if assessment else sum(profile.claim_items.values())
+    claim_total = sum(_claimed_items(profile).values())
     detail = "、".join(_claim_lines(profile)) or "（各项损失金额待补充）"
     blocked = list((profile.blocked_items or {}).keys())
     lines = [
@@ -142,7 +149,7 @@ def render_complaint(profile: CaseProfile, assessment: FeasibilityAssessment | N
         f"案由：{profile.cause}",
         "",
         "一、诉讼请求",
-        f"1. 请求判令被告赔偿原告各项损失合计 {claim_total:,.0f} 元（明细：{detail}）。",
+        f"1. 请求判令被告赔偿原告各项损失合计 {_money(claim_total)} 元（明细：{detail}）。",
         _support_sentence(assessment, blocked),
         "3. 本案诉讼费用由被告承担。",
         "",
@@ -151,6 +158,8 @@ def render_complaint(profile: CaseProfile, assessment: FeasibilityAssessment | N
         f"责任认定：按现有材料，被告应承担 {profile.responsibility_ratio:.0%} 的责任。",
         "赔偿项目与依据：",
     ]
+    if assessment and abs(assessment.expectation - claim_total) >= .01:
+        lines.insert(0, f"（金额待核对：你的期望为 {_money(assessment.expectation)} 元，已说明项目合计 {_money(claim_total)} 元；差额尚未对应具体项目，本草稿按明细合计列请求，使用前请确认。）")
     findings = profile.item_findings or []
     if findings:
         for index, item in enumerate(findings, start=1):
@@ -185,8 +194,8 @@ def render_defense(profile: CaseProfile, assessment: FeasibilityAssessment | Non
         amount_sentence = "按现有证据与责任比例，对方主张的金额尚需结合其举证逐项核定，超出部分请求不予支持。"
     else:
         amount_sentence = (
-            f"按现有证据与责任比例，可能被支持的金额约为 {_amount(assessment.legal_cap)}，"
-            "超出部分请求不予支持。"
+            f"已列项目材料条件计算约为 {_amount(assessment.legal_cap)}；"
+            "该金额不能作为对方总体请求上限，具体抗辩须按各项事实、证据及保险或退款条件核对。"
         )
     lines = [
         DRAFT_HEAD,

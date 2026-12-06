@@ -60,6 +60,47 @@ def _tier_label_for(assessment, tier: str) -> str:
     return _tier_label(tier)
 
 
+def _redact_text_field(text: str) -> tuple[str, int]:
+    """对会随导出件扩散的原文做脱敏，返回 (脱敏后, 命中处数)。"""
+    from .redact import redact_with_counts
+
+    if not text:
+        return text, 0
+    cleaned, counts = redact_with_counts(text)
+    return cleaned, sum(counts.values())
+
+
+def _processing_note(record: TaskRecord, assessment, intake: str, llm_calls: int) -> str:
+    """固定页眉：语料来源 / 类案来源 / 可复算声明 / 地区口径 / 欢迎挑错。
+
+    抄自 12348 中国法律服务网 AI 站的一线做法——它把
+    「计算过程的在线查看，让用户知晓每一个数据的来源」写成了产品卖点。
+    那一行的诚实版就是：把来源写出来，并且欢迎你逐条挑错。
+    """
+
+    profile = record.profile
+    extra = getattr(profile, "extra", {}) or {}
+    sample = int(getattr(assessment, "sample_size", 0) or 0)
+    synthetic = int(getattr(assessment, "synthetic_sample_size", 0) or 0)
+    lines = [
+        "· 依据范围：使用内置法条与案例缓存，条文内容和有效性以官方最新版本为准（flk.npc.gov.cn）；模型观点不等于已核验依据。",
+        "· 金额由规则引擎按现有材料计算，可按「金额计算说明」逐项复算；类案包含演示数据时单独标注。",
+    ]
+    if profile.region:
+        lines.append(
+            f"· 地区口径：{profile.region}（赔偿标准按年度与地区查表，具体依据见「金额计算说明」）"
+        )
+    if extra.get("unrecognized_claims"):
+        lines.append(
+            "· 覆盖范围：你提到但本系统没有计算规则的项目，已在「你提到但本次未纳入计算的项目」一节逐项列出"
+        )
+    lines.append(
+        "· 欢迎挑错：若发现任何法条、金额或表述有误，请直接指出——"
+        "发现问题后会补充回归验证。"
+    )
+    return "\n".join(lines)
+
+
 def export_model_from_record(record: TaskRecord, task_id: str) -> dict:
     """从完整任务记录构建文档模型。"""
 
@@ -79,6 +120,23 @@ def export_model_from_record(record: TaskRecord, task_id: str) -> dict:
             tier = "mixed"
         else:
             tier = "real"
+    # 导出件是要被打印、转发、交给律师的——它的扩散面比界面大得多。
+    # 因此凡是会带出原始案情片段的字段（§七「你的原话」等），**默认脱敏**。
+    # 「可审计」要的是金额与法条可回溯，不是当事人的身份证号可回溯。
+    sections: list[tuple[str, str]] = []
+    pii_hits = 0
+    for title, body in ((a.title, a.body) for a in record.artifacts):
+        cleaned, hits = _redact_text_field(body)
+        pii_hits += hits
+        sections.append((_redact_text_field(title)[0], cleaned))
+
+    note = _processing_note(record, assessment, intake, llm_calls)
+    if pii_hits:
+        note += (
+            f"\n· 隐私处理：本份导出件在 {pii_hits} 处对原文中的个人敏感信息做了打码"
+            "（身份证/手机/银行卡/证件号/住址/疑似姓名），其余原话与结论保持原样。"
+        )
+
     return {
         "title": "案理 · 法律分析报告",
         "meta": [
@@ -91,13 +149,28 @@ def export_model_from_record(record: TaskRecord, task_id: str) -> dict:
             ),
             ("类案数据等级", _tier_label_for(assessment, tier)),
         ],
-        "sections": [(a.title, a.body) for a in record.artifacts],
+        # 「本案处理说明」固定页眉：来源 / 时效 / 可复算 / 欢迎挑错。
+        # 12348 官方把「知晓每一个数据的来源」当成卖点；这一行把它做实。
+        "provenance": note,
+        "sections": sections,
         "footer": list(FOOTER),
         "boundary": BOUNDARY,
     }
 
 
 _SECTION_SPLIT = re.compile(r"^=====\s*(.+?)\s*=====$", re.M)
+
+
+def report_sections(record: TaskRecord) -> list[dict]:
+    """Chapter identity comes from artifact kind/order, never from its body."""
+    counters = {}
+    rows = []
+    for artifact in record.artifacts:
+        kind = re.sub(r'[^a-zA-Z0-9_-]', '_', artifact.kind) or 'section'
+        counters[kind] = counters.get(kind, 0) + 1
+        rows.append({'id':kind+'-'+str(counters[kind]), 'kind':artifact.kind,
+                     'title':_redact_text_field(artifact.title)[0], 'body':_redact_text_field(artifact.body)[0]})
+    return rows
 
 
 def export_model_from_view(view: dict, task_id: str) -> dict:
@@ -108,10 +181,15 @@ def export_model_from_view(view: dict, task_id: str) -> dict:
     assessment = view.get("assessment") or {}
     report = str(view.get("report") or "")
     sections: list[tuple[str, str]] = []
-    parts = _SECTION_SPLIT.split(report)
+    structured = view.get('report_sections')
+    parts = [] if isinstance(structured, list) else _SECTION_SPLIT.split(report)
+    if isinstance(structured, list):
+        sections = [(_redact_text_field(row['title'])[0], _redact_text_field(row['body'])[0])
+                    for row in structured if isinstance(row, dict) and isinstance(row.get('title'), str) and isinstance(row.get('body'), str)]
     # split 结果：[前言, 标题1, 正文1, 标题2, 正文2, ...]
     for index in range(1, len(parts) - 1, 2):
-        sections.append((parts[index].strip(), parts[index + 1].strip()))
+        sections.append((_redact_text_field(parts[index].strip())[0],
+                         _redact_text_field(parts[index + 1].strip())[0]))
     return {
         "title": "案理 · 法律分析报告",
         "meta": [
@@ -130,6 +208,16 @@ def export_model_from_view(view: dict, task_id: str) -> dict:
 def render_markdown(model: dict) -> str:
     lines: list[str] = [f"# {model['title']}", "", "| 项目 | 内容 |", "| --- | --- |"]
     lines += [f"| {key} | {value} |" for key, value in model["meta"]]
+    if model.get("provenance"):
+        lines += [
+            "",
+            "## 本案处理说明",
+            "",
+            "> 这一节说明这份报告的**数据从哪来、怎么算的、哪里可能不准**。"
+            "下面每一个数字都可以顺着它指出的出处去核对。",
+            "",
+            model["provenance"],
+        ]
     lines += ["", f"> **边界声明**：{BOUNDARY}", "", "---", ""]
     for index, (title, body) in enumerate(model["sections"]):
         number = NUMERALS[index] if index < len(NUMERALS) else str(index + 1)
@@ -175,7 +263,7 @@ def section_number(index: int) -> str:
 
 # ---------------------------------------------------------------------- 金额认定表（CSV）
 CSV_HEADER = [
-    "序号", "赔偿项目", "主张金额(元)", "认定状态", "认定金额(元)",
+    "序号", "赔偿项目", "主张金额(元)", "材料计算状态", "待核计算基数(元)",
     "认定依据", "法定标准", "缺失参数", "提示",
 ]
 
@@ -250,7 +338,7 @@ def build_csv_export(source, task_id: str) -> str:
     writer.writerow(["报告编号", task_id])
     writer.writerow(["生成日期", date.today().isoformat()])
     if assessment is not None:
-        writer.writerow(["按现有证据可支持金额(约,元)", f"{assessment.legal_cap:.0f}"])
+        writer.writerow(["材料条件计算情景(约,元)", f"{assessment.legal_cap:.0f}"])
         if assessment.case_low is not None:
             writer.writerow(
                 ["类案区间(约,元)", f"{assessment.case_low:.0f} - {assessment.case_high:.0f}"]
@@ -264,7 +352,7 @@ def build_csv_export(source, task_id: str) -> str:
                 "结论状态",
                 "证据不充分（待补证，本次不给结论性数字）"
                 if assessment.provisional
-                else "可给出结论性估算",
+                else "仅列材料条件计算，成立条件仍待核",
             ]
         )
     writer.writerow(
@@ -274,4 +362,4 @@ def build_csv_export(source, task_id: str) -> str:
             "本表仅供学习与参考，不构成法律意见，使用前请人工复核。",
         ]
     )
-    return buffer.getvalue()
+    return _redact_text_field(buffer.getvalue())[0]

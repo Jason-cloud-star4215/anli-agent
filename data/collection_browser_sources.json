@@ -1,0 +1,14 @@
+[
+  {
+    "name": "最高法·交通事故责任纠纷典型案例公开原文",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/480081.html",
+    "mode": "browser"
+  },
+  {
+    "name": "最高法·指导案例栏目实际分页（最多两页）",
+    "url": "https://www.court.gov.cn/shenpan/gengduo/77.html",
+    "mode": "browser",
+    "next_selector": "a:has-text('下一页')",
+    "max_pages": 2
+  }
+]

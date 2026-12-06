@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+import hashlib
 from typing import Any
 
 
@@ -59,6 +60,14 @@ class LegalProvision:
     text: str
     source_url: str = ""
     effective: str = ""
+    # 时效状态：现行有效 / 已被修改 / 待核验。
+    # 「引文对不对」和「依据还在不在」是两个问题——原来只答了前一个。
+    timeliness: str = "待核验"
+    # 效力位阶：法律 / 行政法规 / 司法解释 / 地方性法规。
+    # 位阶错了，结论就错了（拿地方规范性文件当全国规则用）。
+    effectiveness: str = "待核验"
+    # 施行日期的原始中文表述（effective 统一存 ISO 日期后，原文挪到这里）
+    effective_note: str = ""
     verified: bool = False
     note: str = ""
     topics: list[str] = field(default_factory=list)
@@ -157,6 +166,10 @@ class CriticFinding:
     basis: str
     resolved: bool = False
 
+    @property
+    def finding_id(self) -> str:
+        return hashlib.sha256((self.category + '\n' + self.detail).encode('utf-8')).hexdigest()[:16]
+
 
 @dataclass
 class FeasibilityAssessment:
@@ -183,6 +196,10 @@ class FeasibilityAssessment:
     blocked_amount: float = 0.0
     claimed_amount: float = 0.0
     provisional: bool = False
+    calculation_pending: bool = False
+    pending_reason: str = ''
+    prediction_calibrated: bool = False
+    prediction_notice: str = '未完成经专业复核的预测校准；类案分布仅为样本描述，不输出本案最可能金额'
     # 量级闸门：样本判赔量级与本案不在同一档时拒绝区间外推（诚实降级）
     magnitude_mismatch: bool = False
     magnitude_excluded: int = 0
@@ -190,7 +207,7 @@ class FeasibilityAssessment:
 
     @property
     def expectation_supported(self) -> bool:
-        if self.likely_high is None:
+        if not self.prediction_calibrated or self.likely_high is None or self.has_synthetic or self.low_sample or self.provisional:
             return False
         return self.expectation <= self.likely_high
 

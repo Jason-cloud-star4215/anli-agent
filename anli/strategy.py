@@ -120,19 +120,19 @@ def build_strategies(
             strategies.append(
                 Strategy(
                     priority="P0",
-                    action=f"先把索赔预期按责任比例折算：对方只承担 {opponent:.0%}",
-                    reason=f"你方承担 {share:.0%} 责任，按全额报数会在协商和诉讼里反复碰壁",
-                    expected=f"以「损失合计 × {opponent:.0%}」作为谈判与起诉的基准",
-                    materials=["事故认定书"],
+                    action="先核对责任与保险赔付路径，再评估索赔金额",
+                    reason=f"按描述你方过错份额为 {share:.0%}；不能把对方过错份额 {opponent:.0%} 直接当成全部赔付比例",
+                    expected="核对交通主体、保险限额及已赔付金额，避免直接用过错比例压低全部请求",
+                    materials=["事故认定书", "交强险及商业险资料", "已赔付记录"],
                 )
             )
         elif role == Role.DEFENDANT:
             strategies.append(
                 Strategy(
                     priority="P0",
-                    action=f"接受责任认定（你方承担 {share:.0%}），把力气花在金额与证据上",
-                    reason="责任比例由认定书确定，否认责任的成功率低，逐项质证更实际",
-                    expected="在不改变责任比例的前提下核减对方主张中的无依据部分",
+                    action="核对责任依据及保险路径，把力气花在金额与证据上",
+                    reason=f"按描述你方过错份额为 {share:.0%}；原件及赔付条件尚待核验，不自动建议接受责任认定",
+                    expected="明确保险与个人赔付范围，再逐项核对对方主张的依据",
                     materials=["事故认定书", "病历对照清单", "误工证明与流水"],
                 )
             )
@@ -156,6 +156,12 @@ def build_strategies(
             )
         )
     strategies += _path_strategies(profile, assessment, role)
+    if (profile.extra or {}).get("unrecognized_claims"):
+        strategies.insert(0, Strategy(
+            priority="P0", action="先核对未纳入计算的项目，再评估整体诉求",
+            reason="部分项目没有计算规则，现有金额只覆盖已评估的损失",
+            expected="补充材料并请专业人士复核遗漏项目，避免误把未计算当作不支持",
+        ))
     return strategies
 
 
@@ -281,6 +287,8 @@ def _amount_strategies(
             )
 
     # 预期校准放在最后：一项都撑不起来时，先补证据比谈金额更重要
+    if (profile.extra or {}).get("unrecognized_claims"):
+        return out  # A partial computation cannot justify reducing the whole claim.
     if assessment.legal_cap <= 0 and role == Role.CLAIMANT:
         out.insert(
             0,
@@ -293,7 +301,7 @@ def _amount_strategies(
         )
         return out
 
-    if assessment.likely_high is None:
+    if assessment.likely_high is None or assessment.has_synthetic or assessment.low_sample or assessment.provisional:
         return out
     if role == Role.DEFENDANT:
         if assessment.expectation > assessment.likely_high:
@@ -428,7 +436,7 @@ def _path_strategies(
                     priority="P0",
                     action="判断是否构成欺诈：区分夸大宣传与故意告知虚假情况",
                     reason="三倍惩罚性赔偿以欺诈为要件，仅属宣传用语夸张、不影响主要功能的，通常不认定欺诈",
-                    expected="若欺诈不成立，三倍赔偿部分可全部抗掉，最多退货退款",
+                    expected="分别核对增加赔偿与退款条件；不预先限定全部赔偿范围",
                     materials=["商品详情页", "质检报告", "同类商品宣传对比"],
                 )
             )
@@ -436,8 +444,8 @@ def _path_strategies(
                 Strategy(
                     priority="P1",
                     action="主动提出退货退款或换货方案并保留协商记录",
-                    reason="先行提出合理补救可降低被认定欺诈的风险，也有利于从轻处理",
-                    expected="把争议控制在退款层面，避免三倍赔偿",
+                    reason="补救与协商可推动解决争议，但不改变交易时是否存在欺诈的事实",
+                    expected="形成可核对的履行及退款记录，增加赔偿是否成立仍独立审查",
                 )
             )
         else:
@@ -539,8 +547,7 @@ def render_summary(
         f"另外，材料目前还不齐（证据充分度 {sufficiency_text}，{blocked_text}缺材料支撑），"
         "补齐后金额判断会更准。"
         if assessment.provisional
-        else f"按现有证据与责任比例，可支持{approx(assessment.legal_cap)}；"
-             f"同类案件通常判约 {case_text} 元（样本 {assessment.sample_size} 件）。"
+        else f"材料条件计算基数约{approx(assessment.legal_cap)}；原件与适用条件仍待核，不输出个案预测。"
     )
 
     if no_basis:
@@ -566,30 +573,57 @@ def render_summary(
                 "金额不是障碍，责任才是。真正值得做的是核对事故认定书本身："
                 "对认定有异议的，可在收到之日起三日内向上一级公安机关交通管理部门申请复核。"
             )
+    elif profile.extra.get('insurance', {}).get('status') == 'scenario':
+        insurance = profile.extra['insurance']
+        conclusion = '已按交强险与限额外责任分层计算条件情景'
+        numbers = (f"已列入损失的交强险情景 {insurance['compulsory']:.0f} 元，限额外责任情景 {insurance['residual_liability']:.0f} 元；"
+                   f"扣除同范围已付后约 {insurance['outstanding']:.0f} 元。过错比例不作用于全部损失；"
+                   '未核验原件、未计入项目及合同争议仍需核对，类案统计不代表本案结果。')
     elif client_majority:
+        conclusion = (f"责任认定对你不利：按描述你方过错份额为 {client_share:.0%}，赔偿路径仍需核对" if role == Role.DEFENDANT else f"先核对责任分摊：按描述你方过错份额为 {client_share:.0%}")
+        numbers = (
+            f"{basis_note}。总主张 {assessment.expectation:.0f} 元，已覆盖项目按当前过错参数估算{approx(assessment.legal_cap)}。"
+            "过错份额不能直接等同最终赔付比例；需另核对交通主体类别、交强险与商业险及已赔付金额。"
+            "当前数字仅为未分层的计算情景，不能作为总体赔偿上限。" + evidence_tail
+        )
+    elif (profile.extra or {}).get("unrecognized_claims") or (profile.extra or {}).get("unquantified_items"):
+        pending = list(dict.fromkeys((profile.extra.get("unrecognized_claims") or []) + (profile.extra.get("unquantified_items") or [])))
+        conclusion = "部分诉求尚未评估，暂不能判断整体金额是否合理"
+        numbers = (
+            f"总主张 {assessment.expectation:.0f} 元中，{'、'.join(pending)}尚未完成计算。"
+            f"当前已覆盖项目按现有材料估算约 {assessment.legal_cap:.0f} 元；"
+            "这不是整体赔付结论，未计算不等于请求已被否定。"
+        )
+    elif assessment.has_synthetic or assessment.low_sample:
+        conclusion = ({Role.CLAIMANT: "证据还不充分，暂不判断最终赔付金额", Role.DEFENDANT: "对方举证还不充分，暂不判断最终赔付金额", Role.JUDGE: "证据不充分，暂不判断最终赔付金额"}[role] if assessment.provisional else "已完成逐项估算，类案不足以判断本案结果")
+        numbers = (
+            f"{label}为 {assessment.expectation:.0f} 元，已覆盖项目按现有材料估算约 {assessment.legal_cap:.0f} 元。"
+            + ("当前材料不完整，不给结论性的可支持金额，该数字仅列示已计入项目。" if assessment.provisional else "该估算不是法定上限或最终裁判金额。")
+            + (f"演示样本统计约 {case_text} 元，仅展示检索和统计流程。" if assessment.has_synthetic else "可靠类案样本不足。")
+            + "暂不据此判断诉求偏高、合理或谈判上限。"
+        )
+        if assessment.provisional and role == Role.DEFENDANT:
+            numbers += "你暂不需要预估赔付，先核对对方举证。"
+        if assessment.calculation_pending:
+            conclusion = '保险与赔偿条件未齐，当前仅列未分层责任情景'
+            numbers = f"用户诉求 {assessment.expectation:.0f} 元；未分层责任参数情景约 {assessment.legal_cap:.0f} 元，不能作为最终赔付金额。材料充分度 {sufficiency_text} 不表示保险参数已核对。"
+            if assessment.sufficiency < .7:
+                conclusion = ('对方举证还不充分' if role == Role.DEFENDANT else '证据还不充分') + '，并且保险赔偿条件尚未核对'
+                if role == Role.DEFENDANT:
+                    numbers += '你暂不需要预估赔付，先核对对方举证与保险条件。'
+                else:
+                    numbers += '系统不给结论性的可支持金额，先补齐决定性证据和赔偿条件。'
+            if assessment.pending_reason:
+                conclusion = '退款与增加赔偿成立条件尚待核对'
+                numbers = f"用户诉求 {assessment.expectation:.0f} 元；已列交易价款基数约 {assessment.legal_cap:.0f} 元。" + assessment.pending_reason + '。三倍/500元只作欺诈成立后的情景，不认定应退款或应加赔。'
+    elif not assessment.prediction_calibrated:
+        conclusion = '已列逐项材料条件计算，个案金额预测尚未校准'
+        money_label = '对方主张' if role == Role.DEFENDANT else label
+        numbers = (f"{money_label} {assessment.expectation:.0f} 元；已覆盖项目材料条件计算约 {assessment.legal_cap:.0f} 元。"
+                   f"已检索样本 {assessment.sample_size} 件，样本金额分布约 {case_text} 元；"
+                   '样本结果不能直接套入本案，也不据此判定诉求偏高、合理或谈判底线。')
         if role == Role.DEFENDANT:
-            conclusion = (
-                f"责任认定对你不利：你方承担 {client_share:.0%}，赔付比例高"
-            )
-            numbers = (
-                f"{basis_note}。对方主张 {assessment.expectation:.0f} 元，"
-                f"按 {client_share:.0%} 的赔付比例，可支持{approx(assessment.legal_cap)}；"
-                "抗辩空间主要在金额与证据，不在责任本身——想靠否认责任翻盘，成功率很低。"
-                + evidence_tail
-            )
-        else:
-            conclusion = (
-                f"先看清责任分摊：你负主要责任，对方只按 {opponent_share:.0%} 承担"
-            )
-            numbers = (
-                f"{basis_note}。也就是说，你提出的 {assessment.expectation:.0f} 元里，"
-                f"能向对方主张的部分最多按 {opponent_share:.0%} 折算，"
-                f"其余约 {client_share:.0%} 原则上由你自己承担——这是责任划分的结果，"
-                "不是把材料补齐就能改变的。"
-                f"（把材料全部补齐，可主张的上限约 "
-                f"{potential_cap(profile) * profile.responsibility_ratio:.0f} 元。）"
-                + evidence_tail
-            )
+            numbers += '抗辩空间需针对具体事实、证据与适用条件核对，不由金额差额直接决定。'
     elif assessment.provisional:
         # 证据闸门：证据不充分时不下结论性赔付数字，只说明「补齐后可参考多少」
         if role == Role.DEFENDANT:
@@ -685,18 +719,26 @@ def render_summary(
     # 责任分摊对主张方有利时（对方担一半及以上）也要说一句，
     # 否则「材料不齐」会把「责任这一关已经过了」盖过去
     ratio_value = profile.responsibility_ratio or 0.0
-    if applies and role == Role.CLAIMANT and ratio_value >= 0.5:
+    layered = profile.extra.get('insurance', {}).get('status') == 'scenario'
+    if applies and role == Role.CLAIMANT and ratio_value >= 0.5 and not layered:
         if ratio_value >= 1.0:
             extra_lines.append(
-                "责任认定对你有利：认定书显示对方承担全部责任，赔付不按比例打折。"
+                "按你描述的责任口径，被告承担全部责任；原件、适用条件及保险赔付顺序仍需核对。"
             )
         elif ratio_value > 0.5:
             extra_lines.append(
-                f"责任认定对你有利：对方承担 {ratio_value:.0%}，可主张金额按这一份计算。"
+                f"责任认定对你有利：按描述对方过错份额 {ratio_value:.0%}，该参数不是总体赔付比例。"
             )
+            # 系统按「主要责任 = 70%」取单一值，而实务中主要责任对应的是一个区间
+            # （通常 70%–80%）。不写清楚，读者会以为系统在断言 70% 就是唯一答案。
+            if 0.6 <= ratio_value <= 0.8:
+                extra_lines.append(
+                    f"　　口径说明：本报告按 {ratio_value:.0%} 计算；"
+                    "未提供明确比例时，该数字仅为规则估算，不代表固定裁判比例，需按材料复核。"
+                )
         else:
             extra_lines.append(
-                "责任分摊：双方同等责任，可主张金额按对方的 50% 计算。"
+                "责任分摊：按描述双方同等过错；需先核对保险赔付顺序及限额外赔偿责任。"
             )
     # 类案口径必须写在结论里：区间来自哪个地区、有没有演示数据，不能藏在附录
     if assessment.sample_size:
@@ -713,13 +755,15 @@ def render_summary(
         )
     # 金额口径：赔偿金额本身不确定，结论里的数字一律按约数呈现
     extra_lines.append(
-        "金额口径：可支持金额、类案区间与最可能落点都是按现有材料估算的大致数，"
+        "金额口径：逐项材料条件计算与类案样本分布分别列示；当前不提供经校准的个案预测，"
         "实际以证据和裁判认定为准。"
     )
+    if profile.cause == "交通事故人身损害赔偿":
+        extra_lines.append('计算范围：已按用户确认的保险参数分层；原件和未计入项目另核。' if layered else '计算范围：未补齐保险参数，过错比例折算仅为未分层情景，不等于最终赔付比例或总体赔偿上限。')
     cap_if_full = potential_cap(profile) * profile.responsibility_ratio
-    if cap_if_full > assessment.legal_cap + 1:
+    if cap_if_full > assessment.legal_cap + 1 and not layered:
         extra_lines.append(
-            f"两种口径：材料补齐后最高可主张约 {cap_if_full:.0f} 元；"
+            f"条件估算：若未计入项目的事实、金额及责任条件均获确认，按当前输入可重新估算约 {cap_if_full:.0f} 元；"
             f"按你目前手上有的材料，可支持约 {assessment.legal_cap:.0f} 元。"
         )
     waived = (profile.extra or {}).get("waived_evidence") or []
@@ -735,6 +779,8 @@ def render_summary(
             + "。相关金额按保守口径计算，后续取得材料可以重新算。"
         )
 
+    profile.extra['summary_fields'] = {'headline':conclusion, 'numbers':numbers,
+                                      'risk':gap, 'action':top, 'notes':extra_lines}
     return "\n".join(
         [line for line in [
             f"一句话结论：{conclusion}。",

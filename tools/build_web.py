@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import sys
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,6 +22,14 @@ OUT = WEB / "index.html"
 CSS = WEB / "vendor" / "bootstrap.min.css"
 
 LINK = '<link rel="stylesheet" href="/vendor/bootstrap.min.css">'
+SCENARIO_MARKER = '/* TEST_SCENARIOS */ []'
+
+
+def render_source(html: str, css: str) -> str:
+    """将样式和测试目录一起内联，离线页面也能选择场景。"""
+    catalog = json.loads((ROOT / 'data' / 'test_scenarios.json').read_text(encoding='utf-8'))
+    embedded = json.dumps(catalog, ensure_ascii=False).replace('<', '\\u003c')
+    return html.replace(LINK, '<style>\n' + css + '\n</style>').replace(SCENARIO_MARKER, embedded)
 
 
 def build() -> int:
@@ -37,7 +46,7 @@ def build() -> int:
         print("源文件里没有找到样式占位链接，可能已经内联过了。")
         built = html
     else:
-        built = html.replace(LINK, "<style>\n" + css + "\n</style>")
+        built = render_source(html, css)
 
     OUT.write_text(built, encoding="utf-8")
     print(f"已生成自包含页面：{OUT}（{len(built.encode('utf-8'))} 字节）")

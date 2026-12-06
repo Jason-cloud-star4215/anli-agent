@@ -145,7 +145,7 @@ class LlmStatusTest(unittest.TestCase):
         """
 
         original = dict(web.LAST_LLM_RUN)
-        with mock.patch.dict(os.environ, {"ANLI_LLM_API_KEY": "test-key-for-health"}):
+        with mock.patch.dict(os.environ, {"ANLI_LLM_API_KEY": "test-key-for-health", "ANLI_DISABLE_LLM": "0"}):
             try:
                 web.LAST_LLM_RUN.clear()
                 web.LAST_LLM_RUN.update({"status": "degraded", "text": "调用失败"})

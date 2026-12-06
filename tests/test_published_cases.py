@@ -72,6 +72,47 @@ class CaseNameOrderTest(unittest.TestCase):
         self.assertEqual(cases[0]["case_name"], "琚某诉程某、某保险公司 机动车交通事故责任纠纷案")
         self.assertIn("超过法定退休年龄", cases[0]["title"])
 
+    def test_inline_chinese_number_heading_and_directory_are_separated(self):
+        text = '''涉预付式消费典型案例目录
+案例一：更换地点可解除合同——黄某诉某公司教育培训合同纠纷案
+案例二：剩余期限决定退款——白某诉李某服务合同纠纷案
+案例一：更换地点可解除合同——黄某诉某公司教育培训合同纠纷案
+【基本案情】消费者支付培训费后培训机构变更地点，遂请求解除合同。
+【裁判结果】法院判决退还消费者剩余培训费，支持解除合同。
+【典型意义】消费者有权选择便利的培训地点。
+案例二：剩余期限决定退款——白某诉李某服务合同纠纷案
+【基本案情】消费者购买年卡后经营者停止提供服务。
+【裁判结果】法院按未履行期限计算应当返还的预付款。
+【典型意义】退款应以未履行期限为基础。
+'''
+        cases = cut_cases(text)
+        self.assertEqual(len(cases), 2)
+        self.assertEqual(cases[0]["title"], "更换地点可解除合同")
+        self.assertEqual(cases[0]["case_name"], "黄某诉某公司教育培训合同纠纷案")
+        self.assertIn("未履行期限", cases[1]["holding"])
+
+    def test_inline_arabic_heading_splits_point_from_name(self):
+        text = '''案例1 开车门致损害应赔偿——甲某与乙某机动车交通事故责任纠纷案
+【基本案情】甲某乘车时开门导致他人受伤，发生赔偿纠纷。
+【裁判结果】法院判决侵权人与保险公司依法承担赔偿责任。
+【典型意义】乘车人开门应谨慎。
+'''
+        case = cut_cases(text)[0]
+        self.assertEqual(case["title"], "开车门致损害应赔偿")
+        self.assertEqual(case["case_name"], "甲某与乙某机动车交通事故责任纠纷案")
+
+    def test_separate_case_number_followed_by_inline_heading(self):
+        text = '''案例1
+车主有过错应共同赔偿——甲某与乙某机动车交通事故责任纠纷案
+【基本案情】甲某将机动车交给乙某驾驶后发生碰撞致人受伤。
+【裁判结果】法院判决车主在过错范围内共同承担赔偿责任。
+【典型意义】车主应加强车辆管理。
+'''
+        case = cut_cases(text)[0]
+        self.assertEqual(case["title"], "车主有过错应共同赔偿")
+        self.assertEqual(case["case_name"], "甲某与乙某机动车交通事故责任纠纷案")
+        self.assertNotIn("车主有过错应共同赔偿", case["text"])
+
 
 class CutCasesTest(unittest.TestCase):
     def test_guangdong_style_with_numbered_headings(self):

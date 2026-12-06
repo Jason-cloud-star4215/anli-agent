@@ -74,10 +74,10 @@ def build_orchestrator() -> Orchestrator:
 def build_description(role: str, wording: str) -> str:
     if role == "defendant":
         return (
-            "6月10号对方骑电动车与我的车发生碰撞，" + wording + "。"
+            "2026年6月10号对方骑电动车与我的车发生碰撞，" + wording + "。"
             "对方现在要求我赔偿医疗费3200元、误工费1800元、护理费2100元、交通费300元，一共12000元。"
         )
-    return "6月10号我骑电动车被小轿车撞了，" + wording + "。" + CLAIM_TAIL
+    return "2026年6月10号我骑电动车被小轿车撞了，" + wording + "。" + CLAIM_TAIL
 
 
 def run_cell(orchestrator: Orchestrator, role: str, label: str, wording: str, evidence: list[str]):
@@ -90,7 +90,7 @@ def run_cell(orchestrator: Orchestrator, role: str, label: str, wording: str, ev
         expectation=12000.0,
     )
     summary = next(
-        (item.body for item in record.artifacts if item.kind == "summary"), ""
+        (item.body for item in record.artifacts if item.kind in ("summary", "need_info")), ""
     )
     document = next(
         (item.body for item in record.artifacts if item.kind == "document"), ""

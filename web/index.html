@@ -14,323 +14,303 @@
 /*# sourceMappingURL=bootstrap.min.css.map */
 </style>
 <style>
-  :root {
-    --brand: #1f4e79; --brand-soft: #eaf1f8;
-    --ink: #1d2733; --ink-soft: #5a6a7a; --ink-mute: #8593a3;
-    --line: #e3e8ef; --line-soft: #eef2f7; --surface-soft: #f7f9fc;
-    --ok: #2c7a55; --warn: #d98b2b; --danger: #b23c3c;
-    --radius-sm: 8px; --radius: 10px; --radius-lg: 12px;
-    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
-    --mono: "SFMono-Regular", "JetBrains Mono", Consolas, ui-monospace, monospace;
-    --header-h: 72px;
-    --shadow-card: 0 1px 2px rgba(16, 24, 40, .04), 0 6px 20px rgba(16, 24, 40, .04);
-  }
-  body { font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; color: var(--ink); }
-  .brand-mark {
-    width: 44px; height: 44px; border-radius: 12px; background: var(--brand);
-    color: #fff; display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 1.05rem; letter-spacing: 1px;
-  }
-  .card {
-    border-color: var(--line); border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-card);
-  }
-  .card-header {
-    background: #fff; border-bottom-color: var(--line-soft); font-weight: 600;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  }
-  .badge { font-weight: 600; letter-spacing: .2px; }
-  .form-text { color: var(--ink-mute); }
-  .form-label { color: var(--ink-soft); font-weight: 600; font-size: .8125rem; }
-  .app-header { height: var(--header-h); }
 
-  /* 桌面端：三栏各自独立滚动，页面本身不滚动 */
-  @media (min-width: 992px) {
-    body { overflow: hidden; }
-    .app-shell { height: calc(100vh - var(--header-h)); }
-    .app-shell > .row { height: 100%; }
-    .col-scroll {
-      height: 100%; overflow-y: auto; overflow-x: hidden;
-      padding-bottom: 12px; scrollbar-width: thin;
-    }
-    .col-scroll::-webkit-scrollbar { width: 8px; }
-    .col-scroll::-webkit-scrollbar-thumb {
-      background: #ccd6e0; border-radius: 4px;
-    }
-    .col-scroll::-webkit-scrollbar-thumb:hover { background: #adbccb; }
-    .col-scroll::-webkit-scrollbar-track { background: transparent; }
-  }
-  @media (max-width: 991.98px) {
-    .app-shell { height: auto; }
-    .col-scroll { overflow: visible; }
-  }
+:root { --mono:Consolas,ui-monospace,monospace; --radius:7px; --header-h:60px; }
+* { box-sizing:border-box; }
+body { font-variant-numeric: tabular-nums; margin:0; color:var(--ink); background:#f3f4f5; font:14px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+.app-header { height:var(--header-h); padding:0 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; background:#fff; border-bottom:1px solid var(--line); }
+.app-brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--ink); }
+.brand-mark { width:31px; height:31px; display:grid; place-items:center; border-radius:7px; background:#1d3351; color:white; font-size:18px; font-weight:700; }
+.app-brand strong { font-size:17px; }
+.brand-subtitle { margin-left:12px; border-left:1px solid var(--line); padding-left:16px; color:var(--ink-soft); font-size:12px; }
+.header-status { display:flex; align-items:center; gap:8px; }
+.header-status .badge { font-size:11px; font-weight:500; }
+.workspace { display:grid; grid-template-columns:216px minmax(0,1fr); height:calc(100dvh - var(--header-h)); }
+.workspace-sidebar { background:#f9fafb; border-right:1px solid var(--line); padding:22px 14px 18px; display:flex; flex-direction:column; min-height:0; overflow-y: auto; }
+.new-case { width:100%; font-size:14px; text-align:left; padding:9px 14px; border-radius:7px; }
+.new-case span { font-size:18px; margin-right:10px; }
+.sidebar-caption { margin:26px 12px 4px; color:#5a6678; font-size:11px; }
+.case-nav-label { margin:0 12px 18px; font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.workspace-nav { display:flex; flex-direction:column; gap:4px; }
+.workspace-nav button { display:flex; align-items:center; gap:11px; padding:11px 12px; border:0; border-radius:7px; background:transparent; color:#56606e; text-align:left; font-size:13px; }
+.workspace-nav svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.6; fill:none; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+.workspace-nav button:hover:not(:disabled) { background:#eceef1; }
+.workspace-nav button[aria-pressed="true"] { color:#1c3559; font-weight:650; background:#e4e8ee; }
+.workspace-nav button:disabled { opacity:.4; cursor:default; }
+.nav-count { margin-left:auto; padding:0 6px; background:#d6dde6; border-radius:4px; font:11px/19px var(--mono); }
+.sidebar-process { border-top:1px solid var(--line); margin:24px 10px 16px; padding-top:14px; color:#697585; font-size:12px; }
+.sidebar-process summary { cursor:pointer; }
+.stage-list { margin:12px 0 0; }
+.stage-list li { position:relative; padding:5px 0 5px 20px; font-size:11px; color:#5a6678; }
+.stage-list li:before { content:""; position:absolute; width:6px; height:6px; border-radius:50%; background:#cfd3d9; left:2px; top:12px; }
+.stage-list li.active { color:var(--brand); font-weight:650; }
+.stage-list li.active:before,.stage-list li.done:before { background:var(--brand); }
+.stage-list li.done { color:#5a6472; }
+.sidebar-note { margin:auto 10px 0; padding-top:20px; color:#5a6678; font-size:10px; line-height:1.8; }
+.note-dot { display:inline-block; width:5px; height:5px; border-radius:50%; background:#9aa3b0; margin-right:5px; }
+.workspace-main { overflow-y: auto; min-width:0; padding:16px 30px 28px; scrollbar-width:thin; }
+.workspace-topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 auto 16px; max-width:1120px; }
+.workspace-breadcrumb { display:none; font-size:11px; color:#828d9c; margin-bottom:5px; }
+h1 { font-size:23px; font-weight:650; margin:0 0 6px; letter-spacing:0; }
+#viewSubtitle { font-size:13px; color:#6b7889; margin:0; }
+.workspace-view,#formError { max-width:1120px; margin-left:auto; margin-right:auto; }
+.workspace-view[hidden] { display:none!important; }
+body[data-result-view="input"] #editCase { display:none!important; }
+.card { border:1px solid var(--line); border-radius:10px; background:#fff; box-shadow:0 2px 4px #25303f03; overflow:hidden; }
+.card-header { padding:15px 20px; border-bottom:1px solid var(--line-soft); background:#fff; font-size:14px; font-weight:650; }
+.card-body { padding:18px; }
+.card.mb-3 { margin-bottom:18px!important; }
+.btn { font-size:13px; border-radius:6px; }
+.btn-primary { --bs-btn-bg:var(--brand); --bs-btn-border-color:var(--brand); --bs-btn-hover-bg:#182d4b; --bs-btn-hover-border-color:#182d4b; --bs-btn-disabled-bg:#697b94; --bs-btn-disabled-border-color:#697b94; --bs-btn-active-bg:#182d4b; --bs-btn-active-border-color:#182d4b; }
+.btn-outline-primary { --bs-btn-color:var(--brand); --bs-btn-border-color:#aeb8c7; --bs-btn-hover-bg:var(--brand); --bs-btn-hover-border-color:var(--brand); }
+.btn-outline-secondary { --bs-btn-color:#525c69; --bs-btn-border-color:#ccd1d7; --bs-btn-hover-bg:#edeff2; --bs-btn-hover-color:#303c4d; --bs-btn-hover-border-color:#bcc2cb; }
+.form-control,.form-select,.input-group-text { border-color:#dcdfe4; font-size:13px; border-radius:6px; }
+.form-control:focus,.form-select:focus { border-color:#7a8ca6; box-shadow:0 0 0 3px var(--brand)10; }
+.form-label { font-size:13px; font-weight:600; color:#3c4551; margin-bottom:8px; }
+.form-text { color:#5a6678; font-size:11px; line-height:1.6; }
+.intake-layout { display:grid; grid-template-columns:minmax(0,1fr) 210px; gap:24px; align-items:start; }
+.field-heading,.attachment-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:9px; }
+.field-heading .form-label,.attachment-heading .form-label { margin:0; }
+.required-mark { color:#a5493f; margin-left:3px; }
+.optional-mark { color:#5f6b7c; font-size:11px; font-weight:400; margin-left:6px; }
+#desc { height:150px; min-height:150px; resize:vertical; line-height:1.9; padding:13px 15px; background:#fcfcfd; font-size:14px; }
+.intake-settings { display:grid; grid-template-columns:minmax(220px,1.5fr) minmax(120px,1fr) minmax(120px,1fr); gap:18px; margin:16px 0; }
+#roles { display:flex; gap:3px; padding:3px; border:1px solid #dfe2e7; border-radius:7px; background:#f5f6f8; }
+#roles .btn { flex:1; padding:5px 4px; font-size:12px; text-align:center!important; border:0; white-space:nowrap; }
+#roles .btn-outline-primary { color:#5f6a79; background:transparent; }
+#roles .btn-primary { background:#fff; color:#1e375a; box-shadow:0 1px 4px #20314918; }
+.attachment-field { border-top:1px solid var(--line-soft); padding-top:10px; }
+input[type=file] { color:#5a6678; }
+input[type=file]::file-selector-button { color:#36455b; background:#eef0f3; }
+.intake-actions { border-top:1px solid var(--line-soft); margin-top:12px; padding-top:10px; display:flex; align-items:center; justify-content:space-between; gap:15px; }
+.intake-actions>span { font-size:11px; color:#5a6678; max-width:70%; }
+#run { min-width:124px; padding:10px 16px; flex-shrink:0; }
+.intake-help { font-size:12px; padding:8px 0; color:#5a6678; }
+.intake-help h2 { font-size:13px; font-weight:650; color:#505965; margin:0 0 19px; }
+.intake-help ol { list-style:none; margin:0; padding:0; counter-reset:tip; }
+.intake-help li { position:relative; padding:0 0 20px 27px; counter-increment:tip; }
+.intake-help li:before { content:counter(tip); position:absolute; left:0; top:0; font:11px/20px var(--mono); color:#5a6678; border:1px solid #dce0e5; border-radius:50%; width:19px; text-align:center; }
+.intake-help strong { display:block; color:#525c6b; font-size:12px; margin-bottom:5px; }
+.intake-help li span { font-size:11px; line-height:1.8; display:block; }
+.help-example { padding-top:16px; border-top:1px solid #dce0e6; }
+.help-example>span { display:block; font-size:11px; }
+#tryDemo { border:0; padding:8px 0; color:#324e74; background:none; font-size:12px; text-align:left; }
+.sample-library { background:#f9fafc; border:1px solid #dfe3e9; border-radius:7px; padding:8px 14px; margin:0 0 12px!important; color:#5a6678; font-size:12px; }
+.sample-library summary { cursor:pointer; }
+.sample-library summary>span { color:#5f6b7c; font-size:11px; margin-left:10px; }
+.sample-library>.d-flex { max-width:660px; }
+.empty { color:#5a6678; padding:20px 10px; text-align:center; font-size:12px; }
+.alert { border-radius:7px; font-size:12px; line-height:1.7; }
+.alert-warning { color:#7d683c; background:#fbf5e7; border-color:#ece2c7; }
+.alert-danger { color:#8f514b; background:#fff0ef; border-color:#efdbd8; }
+.alert-info { color:#364a65; background:#edf1f6; border-color:#d8dfe8; }
+.alert-light { background:#f7f8f9; color:#5a6472; border-color:#e4e7eb; }
+.badge { font-size:10px; font-weight:600; }
+.text-bg-success { background:#2d4f7e!important; }
+.text-bg-warning { background:#e9d4a2!important; color:#6c5323!important; }
+.section-index { font-size:10px; color:#5a6678; font-weight:400; }
+.focus-kicker { color:#5a6678; font-size:11px; margin-top:5px; }
+.decision-headline { font-size:28px; font-weight:650; line-height:1.45; margin:8px 0 24px; color:#243247; letter-spacing:.2px; }
+.decision-points { display:grid; grid-template-columns:1fr 1fr; gap:0 40px; }
+.decision-point { padding:18px 2px 0 0; border:0; border-top:1px solid var(--line); background:transparent; border-radius:0; }
+.decision-point.risk { border-top:2px solid var(--brand); }
+.decision-point strong { display:block; font-size:11px; font-weight:600; color:#6b6040; margin-bottom:8px; letter-spacing:.4px; }
+.decision-point p { font-size:13.5px; line-height:1.85; margin:0; }
+.focus-action { margin-top:12px; padding:7px 12px; }
+.stat { height:100%; padding:16px 18px; border:1px solid #e3e6eb; border-radius:7px; background:#fff; }
+.stat .label { color:#5a6678; font-size:11px; }
+.stat .value { font:600 22px/1.5 var(--mono); color:#2d415e; margin:6px 0; }
+.stat .hint { font-size:10px; color:#5f6b7c; }
+.reading-details,.history-details,.matrix-details { border-top:1px solid #e2e6eb; padding-top:13px; }
+.reading-details>summary,.history-details>summary,.matrix-details>summary { cursor:pointer; color:#606c7e; font-size:12px; padding-bottom:12px; }
+.reading-details>summary span { color:#5f6b7c; margin-left:8px; font-size:10px; }
+#summaryText { line-height:1.9; font-size:13px; }
+.reveal-line { margin:0 0 6px; }
+.run-focus { padding:5px 0 22px; }
+.run-focus h2 { margin:12px 0; font-size:22px; font-weight:650; }
+.run-focus p { color:#5a6678; font-size:13px; }
+/* 八步流程时间线：竖向滚动流，完成打勾、当前步脉冲+打字点（AI对话感） */
+.run-track { display:flex; flex-direction:column; margin-top:18px; max-height:264px; overflow-y:auto; padding:2px 8px 2px 2px; scrollbar-width:thin; }
+.run-track .step { display:flex; gap:12px; align-items:flex-start; position:relative; padding:0 0 16px 0; }
+.run-track .step:last-child { padding-bottom:4px; }
+.run-track .step:not(:last-child):before { content:""; position:absolute; left:8px; top:20px; bottom:-2px; width:2px; background:#e1e5eb; transition:background .4s; }
+.run-track .step.done:not(:last-child):before { background:#8a97a8; }
+.run-track .dot { flex:0 0 18px; width:18px; height:18px; border-radius:50%; background:#e6eaef; border:2px solid #d4dae2; position:relative; z-index:1; margin-top:1px; transition:all .3s; }
+.run-track .step.done .dot { background:#8a97a8; border-color:#8a97a8; }
+.run-track .step.active .dot { background:#fff; border-color:var(--brand); box-shadow:0 0 0 4px rgba(29,56,93,.13); }
+.run-track .step.active .dot:after { content:""; position:absolute; inset:4px; border-radius:50%; background:var(--brand); animation:stepPulse 1.1s ease-in-out infinite; }
+.run-track .step.done .dot:after { content:""; position:absolute; left:4px; top:1px; width:5px; height:8px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.run-track .step-body { min-width:0; }
+.run-track .name { display:block; font-size:13px; color:#5a6678; line-height:20px; transition:color .3s; }
+.run-track .step.done .name { color:#5a6472; }
+.run-track .step.active .name { color:var(--brand); font-weight:650; }
+.run-track .step.active .name:after { content:"···"; display:inline-block; width:1.4em; text-align:left; overflow:hidden; vertical-align:bottom; animation:dotTyping 1.2s steps(4,end) infinite; color:#71839d; font-weight:400; }
+.run-track .hint { display:none; font-size:12px; color:#5a6678; line-height:1.5; margin-top:3px; }
+.run-track .step.active .hint { display:block; animation:hintIn .45s ease both; }
+@keyframes stepPulse { 0%,100% { opacity:.35; transform:scale(.8); } 50% { opacity:1; transform:scale(1.05); } }
+.run-track .step.failed .dot { background:#fff; border-color:#b0392f; box-shadow:none; }
+.run-track .step.failed .dot:after { content:""; position:absolute; left:4px; top:5px; width:8px; height:2px; background:#b0392f; transform:rotate(-45deg); box-shadow:6px 0 0 #b0392f; }
+.run-track .step.failed .name { color:#b0392f; font-weight:650; }
+.run-track .step.failed .name:after { content:none; }
+.run-track .step.failed .hint { display:none; }
+@keyframes dotTyping { 0% { width:0; } 60% { width:1.4em; } 100% { width:0; } }
+@keyframes hintIn { from { opacity:0; transform:translateY(3px); } to { opacity:1; transform:none; } }
+@media (max-width:650px) { .run-track .name { font-size:12px; } }
+body.has-result:not(.is-running) .run-focus { display:none; }
+body.is-running #summaryCard,body.is-running #humanCard { display:none!important; }
+#reportCard { margin-bottom:18px; }
+.progress-thin { height:3px; overflow:hidden; background:#e7ebf1; }
+.progress-thin-fill { width:35%; height:100%; background:#556b8b; animation:thinSlide 1.5s ease-in-out infinite; }
+@keyframes thinSlide { from { transform:translateX(-100%); } to { transform:translateX(320%); } }
+.log-panel { max-height:420px; min-height:80px; overflow:auto; }
+.stream-row { display:flex; gap:9px; padding:9px 0; border-bottom:1px solid #ebeef2; font-size:12px; }
+.stream-seq { font:10px/1.8 var(--mono); color:#5f6b7c; min-width:20px; }
+.stream-dot { flex-shrink:0; width:5px; height:5px; border-radius:50%; background:#bac2cd; margin-top:8px; }
+.stream-label { min-width:86px; color:#6a7789; }
+.stream-body { flex:1; min-width:0; }
+.stream-text { display:block; overflow-wrap:anywhere; }
+.stream-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+.stream-chip { padding:1px 6px; font-size:10px; background:#f0f3f7; color:#5f6b7c; border:1px solid #dce2ea; border-radius:4px; max-width:250px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stream-bubble { border-left:2px solid #91a0b4; padding-left:8px; }
+.stream-row[data-agent="defendant"] { border-left-color:#c7aa75; }
+.stream-row[data-agent="redteam"] { border-left-color:#bd8682; }
+.evidence-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:20px; align-items:start; }
+.evidence-row { display:flex; flex-wrap:wrap; gap:8px; border:1px solid #e1e5eb; padding:10px; border-radius:6px; font-size:12px; }
+.evidence-row .name { font-weight:600; }.evidence-row .amount { margin-left:auto; }.evidence-row .note { color:#5a6678; font-size:11px; }
+.chat-log { max-height:320px; overflow-y: auto; }
+.chat-msg { border:1px solid #dbe1ea; background:#f4f6fa; padding:12px; border-radius:7px; }
+.chat-msg.user { background:#e9eef4; }.chat-msg .who,.chat-msg .files { font-size:10px; color:#5a6678; }.chat-msg .body { font-size:12px; white-space:pre-wrap; }
+#waive { font-size:12px; }
+.strategy-detail { padding:15px; border:1px solid #dbe1ea; border-radius:7px; }
+.strategy-detail summary { cursor:pointer; font-size:13px; line-height:1.7; }.strategy-detail summary .badge { margin-right:9px; }.strategy-detail[open] summary { margin-bottom:12px; }
+#report { display:grid; gap:12px; }.report-reading { border:1px solid #dfe4eb; border-radius:7px; padding:22px; }.report-reading pre,.report-section pre { white-space:pre-wrap; font-family:inherit; font-size:13px; line-height:1.9; margin:0; }
+.report-print { display:none; }
+.sources-layout { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
+.sources-layout .card { margin:0!important; }.sources-layout .small { overflow-wrap:anywhere; }
+.reveal-up,.reveal { animation:revealUp .16s ease-out both; animation-delay:0ms!important; }
+@keyframes revealUp { from { opacity:.8; transform:translateY(2px); } to { opacity:1; transform:none; } }
+@media (max-width:1200px) { .intake-layout { grid-template-columns:1fr; }.intake-help { display:none; }.intake-settings { grid-template-columns:1.4fr 1fr 1fr; } }
+@media (max-width:900px) { .workspace { grid-template-columns:180px minmax(0,1fr); }.workspace-main { padding:24px 20px 40px; }.intake-settings { grid-template-columns:1fr 1fr; }.role-field { grid-column:1/-1; }.evidence-layout,.sources-layout { grid-template-columns:1fr; }.decision-points { grid-template-columns:1fr; } }
+@media (max-width:650px) { body { overflow:auto; }.app-header { padding:0 14px; height:54px; }.brand-subtitle,#versionBadge { display:none; }.header-status .badge { max-width:170px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }.workspace { display:block; height:auto; }.workspace-sidebar { position:sticky; top:0; z-index:5; padding:8px 12px; border-right:0; border-bottom:1px solid var(--line); }.sidebar-caption,.case-nav-label,.sidebar-process,.sidebar-note { display:none; }.new-case { display:flex; align-items:center; width:auto; padding:7px 9px; font-size:11px; white-space:nowrap; }.new-case span { font-size:13px; margin-right:3px; }.workspace-sidebar { flex-direction:row; gap:6px; align-items:center; }.workspace-nav { min-width:0; flex:1; flex-direction:row; overflow:auto; gap:3px; scrollbar-width:none; }.workspace-nav button { flex-shrink:0; padding:8px 10px; font-size:12px; gap:5px; }.workspace-nav .nav-ico { font-size:15px; width:20px; text-align:center; flex:none; }.workspace-nav svg,.workspace-nav .nav-ico { display:none; }.workspace-main { overflow:visible; padding:22px 14px 40px; }.workspace-topbar { margin-bottom:18px; }h1 { font-size:21px; }.workspace-breadcrumb { display:none; }#viewSubtitle { font-size:12px; }.card-body { padding:17px; }.card-header { padding:13px 17px; }.intake-settings { gap:14px; }.intake-actions { flex-wrap:wrap; }.intake-actions>span { max-width:100%; }.intake-actions #run { width:100%; }#desc { height:210px; min-height:210px; }.decision-headline { font-size:21px; }.run-track .name { font-size:12px; } .run-track .hint { font-size:11px; }.stream-label { min-width:65px; font-size:10px; }.sample-library summary>span { display:none; } }
+@media (prefers-reduced-motion:reduce) { *,*:before,*:after { animation:none!important; scroll-behavior:auto!important; } }
+@media print { .app-header,.workspace-sidebar,.workspace-topbar,#formError { display:none!important; }.workspace { display:block;height:auto; }.workspace-main { overflow:visible; padding:0; }.workspace-view,.workspace-view[hidden] { display:none!important; }
+body[data-result-view="input"] #editCase { display:none!important; }#overviewView,#reportView,#actionsView { display:block!important; }#progressCard,#humanCard,.focus-action { display:none!important; }#summaryCard,#strategyCard,#reportCard { display:block!important; }.card { border:0;box-shadow:none;overflow:visible; }.report-print { display:block; }.report-reading,#reportChapter { display:none; }.report-section { padding:16px 0; }.report-section h3 { font-size:16px; } }
 
-  .stage-list li {
-    position: relative; padding: 6px 0 6px 22px;
-    font-size: .875rem; color: #8593a3;
-  }
-  .stage-list li::before {
-    content: ""; position: absolute; left: 4px; top: 14px;
-    width: 8px; height: 8px; border-radius: 50%; background: #dfe5ec;
-  }
-  .stage-list li:not(:last-child)::after {
-    content: ""; position: absolute; left: 7.5px; top: 22px; bottom: -2px;
-    width: 1px; background: #e8edf3;
-  }
-  .stage-list li.done { color: #1d2733; }
-  .stage-list li.done::before { background: #2c7a55; }
-  .stage-list li.active { color: var(--brand); font-weight: 600; }
-  .stage-list li.active::before { background: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
 
-  /* 过程流：让「系统在做什么」逐条可见，而不是一个转圈等到底 */
-  .progress-thin { height: 3px; background: #eef2f7; overflow: hidden; }
-  .progress-thin-fill {
-    width: 35%; height: 100%;
-    background: linear-gradient(90deg, #1f4e79, #5b93c7);
-    animation: thinSlide 1.5s ease-in-out infinite;
-  }
-  @keyframes thinSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(320%); } }
+body[data-result-view="library"] #editCase { display:none!important; }
+.collection-layout { display:grid; grid-template-columns:minmax(240px,310px) minmax(0,1fr); gap:20px; align-items:start; }
+.collection-source { display:flex; align-items:flex-start; gap:9px; margin:0 0 14px; font-size:13px; cursor:pointer; }
+.collection-source input { margin-top:5px; accent-color:var(--brand); }
+.collection-source small { display:block; color:var(--ink-soft); }
+.collection-status { padding:13px; background:var(--surface-soft); border:1px solid var(--line); border-radius:var(--radius); margin-top:18px; font-size:12px; }
+.collection-status p { margin:5px 0; }
+.library-toolbar { display:flex; gap:8px; margin:0 0 18px; }
+.library-toolbar .btn { flex-shrink:0; white-space:nowrap; }
+.library-item { padding:18px 0; border-top:1px solid var(--line); }
+.library-item:first-child { padding-top:0; border:0; }
+.library-item h2 { font-size:15px; line-height:1.6; margin:0 0 8px; }
+.library-item .library-meta { color:var(--ink-soft); font-size:11px; margin-bottom:9px; }
+.library-item details { margin-top:10px; font-size:12px; }
+.library-item details p { white-space:pre-wrap; max-height:380px; overflow:auto; margin:12px 0; }
+.library-item a { color:var(--brand); }
+@media(max-width:900px) { .collection-layout { grid-template-columns:1fr; } }
 
-  .log-panel { max-height: 420px; min-height: 160px; overflow: auto; }
-  .stream-row {
-    display: flex; gap: 8px; align-items: flex-start; padding: 6px 0;
-    font-size: .8125rem; animation: streamIn .3s ease-out;
-  }
-  @keyframes streamIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
-  }
-  .stream-seq {
-    color: #b3bdc9; font-variant-numeric: tabular-nums;
-    min-width: 20px; flex: 0 0 auto; padding-top: 1px;
-  }
-  .stream-dot {
-    width: 8px; height: 8px; border-radius: 50%; background: #cdd7e2;
-    margin-top: 6px; flex: 0 0 auto;
-  }
-  .stream-label { min-width: 84px; color: #6b7a8d; flex: 0 0 auto; padding-top: 1px; }
-  .stream-body { flex: 1 1 auto; min-width: 0; }
-  .stream-text { display: block; color: #1d2733; word-break: break-word; }
-  .stream-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-  .stream-chip {
-    font-size: .7rem; border: 1px solid #e3e8ef; border-radius: 999px;
-    padding: 0 8px; color: #5a6a7a; background: #f7f9fc;
-    max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .stream-row.kind-stage .stream-dot { background: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-  .stream-row.kind-stage .stream-text { font-weight: 600; color: var(--brand); }
-  .stream-row.kind-hit .stream-dot { background: #2c7a55; }
-  .stream-row.kind-warn .stream-dot { background: #d98b2b; }
-  .stream-row.kind-muted .stream-dot { background: #dfe5ec; }
-  .stream-row.kind-muted .stream-text { color: #8593a3; }
-  .stream-row.kind-status .stream-text { color: #6b7a8d; font-style: italic; }
-  .stream-row.stream-bubble { border-left: 3px solid #dfe5ec; padding-left: 10px; margin-left: 2px; }
-  .stream-row.stream-bubble .stream-label { font-weight: 600; color: #46586b; }
-  .stream-row[data-agent="claimant"] { border-left-color: #1f4e79; }
-  .stream-row[data-agent="defendant"] { border-left-color: #a06a2c; }
-  .stream-row[data-agent="judge"] { border-left-color: #2c7a55; }
-  .stream-row[data-agent="redteam"] { border-left-color: #b23c3c; }
-  .stream-row[data-agent="researcher"] { border-left-color: #5b7fa6; }
-  .stream-text.cursor::after { content: "▍"; color: #9aa8b8; animation: caret 1s steps(1) infinite; }
-  @keyframes caret { 50% { opacity: 0; } }
 
-  /* 结论摘要：像滑条一样从左往右滑出，而不是整块闪一下 */
-  .reveal {
-    animation: revealSlide .5s cubic-bezier(.22, .61, .36, 1) both;
-  }
-  @keyframes revealSlide {
-    from { clip-path: inset(0 100% 0 0); opacity: .35; transform: translateX(-10px); }
-    to { clip-path: inset(0 0 0 0); opacity: 1; transform: translateX(0); }
-  }
-  .reveal-line { margin: 0; }
-  .reveal-line + .reveal-line { margin-top: 4px; }
+:root { --brand:#233e67; --brand-soft:#edf1f7; --ink:#242d3a; --ink-soft:#576476; --ink-mute:#5a6678; --line:#dce1e8; --line-soft:#edf0f4; --surface-soft:#f5f6f8; }
+body { background:#f3f4f7; }
+.app-header { background:#17283f; color:#fff; }
+.app-brand { color:#fff; }.brand-mark { background:#fff; color:#17283f; border-radius:4px; }.brand-subtitle { color:#c2ccdb; border-color:#43516a; }
+.workspace-sidebar { background:#fbfcfd; }.workspace-nav button[aria-pressed="true"] { color:#1e375a; background:#e9edf3; }
+.card { box-shadow:none; border-radius:7px; }.btn-primary { --bs-btn-bg:#233e67; --bs-btn-border-color:#233e67; --bs-btn-hover-bg:#172d4e; --bs-btn-hover-border-color:#172d4e; --bs-btn-active-bg:#172d4e; --bs-btn-disabled-bg:#7f90aa; --bs-btn-disabled-border-color:#7f90aa; }
+.btn-outline-primary { --bs-btn-color:#233e67; --bs-btn-border-color:#a7b5ca; --bs-btn-hover-bg:#233e67; --bs-btn-hover-border-color:#233e67; }
+.text-success,.text-primary { color:#233e67!important; }.bg-success,.text-bg-success { background:#37577b!important; }.bg-primary { background:#233e67!important; }
+a { color:#233e67; }.form-check-input:checked { background-color:#233e67; border-color:#233e67; }
+body[data-result-view="scenarios"] #editCase { display:none!important; }
+body[data-result-view="scenarios"] #scenarioResult,body[data-result-view="library"] #scenarioResult { display:none!important; }
+@media print { #scenarioResult { display:none!important; } }
+.scenario-intro { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:16px 20px; background:#fff; border:1px solid var(--line); border-radius:7px; margin-bottom:14px; }
+.scenario-intro p { margin:3px 0 0; font-size:12px; color:var(--ink-soft); }.scenario-intro strong { font-size:14px; }
+.scenario-filters { display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-bottom:14px; }.scenario-filters label { font-size:11px; color:var(--ink-soft); }.scenario-filters .form-select { min-width:145px; margin-top:4px; }.scenario-filters .search-field { flex:1; min-width:180px; }.scenario-filters input { margin-top:4px; }
+.scenario-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; }
+.scenario-list { max-height:600px; overflow:auto; background:#fff; border:1px solid var(--line); border-radius:7px; }
+.scenario-row { width:100%; display:flex; gap:12px; align-items:center; text-align:left; padding:15px 16px; border:0; border-bottom:1px solid var(--line-soft); background:#fff; color:var(--ink); }
+.scenario-row:hover { background:#f7f9fc; }.scenario-row[aria-pressed="true"] { background:#e9edf3; }.scenario-row .case-code { font:11px var(--mono); color:#5a6678; min-width:26px; }.scenario-row strong { display:block; font-size:13px; font-weight:600; }.scenario-row small { font-size:11px; color:var(--ink-soft); }.scenario-row .case-arrow { margin-left:auto; color:#5a6678; }
+.scenario-preview { padding:20px; background:#fff; border:1px solid var(--line); border-radius:7px; position:sticky; top:0; }.scenario-preview h2 { font-size:17px; margin:7px 0 12px; line-height:1.6; }.scenario-preview label { color:var(--ink-soft); font-size:11px; }.scenario-preview .form-select { margin-top:4px; }.scenario-desc { white-space:pre-wrap; font-size:13px; line-height:1.9; padding:14px; background:#f7f8fa; border:1px solid var(--line-soft); border-radius:5px; margin:14px 0; max-height:225px; overflow:auto; }.scenario-checks { font-size:12px; line-height:1.9; padding-left:20px; margin:9px 0 16px; }.scenario-files { font-size:11px; color:var(--ink-soft); margin:12px 0; }.scenario-files button { margin-top:6px; }
+.scenario-buttons { display:flex; gap:8px; flex-wrap:wrap; }.scenario-buttons .btn { flex:1; white-space:nowrap; }.scenario-meta { font-size:11px; color:var(--ink-mute); }.scenario-result { border:1px solid #cad4e4; border-left:3px solid #233e67; background:#fff; padding:12px 16px; border-radius:5px; font-size:12px; margin:0 auto 14px; max-width:1120px; }.scenario-result p { margin:4px 0 0; color:var(--ink-soft); }.scenario-result .btn { margin-top:8px; }
+.sample-entry { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:13px 16px; background:#fff; border:1px solid var(--line); border-radius:7px; margin-bottom:12px; font-size:12px; }.sample-entry small { display:block; color:var(--ink-soft); }.sample-entry button { flex-shrink:0; }
+@media(max-width:1000px) { .scenario-layout { grid-template-columns:1fr; }.scenario-list { max-height:320px; }.scenario-preview { position:static; } }
+@media(max-width:650px) { .scenario-intro { align-items:start; flex-direction:column; gap:8px; }.scenario-filters { gap:8px; }.scenario-filters label { flex:1; }.scenario-filters .form-select { min-width:0; }.scenario-preview { padding:16px; }.sample-entry { align-items:start; } }
 
-  /* 结果区卡片：从下往上浮现，别整块弹出来 */
-  .reveal-up { animation: revealUp .42s cubic-bezier(.22, .61, .36, 1) both; }
-  @keyframes revealUp {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  /* 对话区：用户与系统的往来消息 */
-  .chat-log { max-height: 420px; overflow-y: auto; }
-  .chat-msg { border-radius: var(--radius); padding: 10px 12px; font-size: .8125rem; }
-  .chat-msg.system { background: var(--surface-soft); border: 1px solid var(--line-soft); }
-  .chat-msg.user { background: var(--brand-soft); border: 1px solid #d7e3f0; }
-  .chat-msg .who {
-    font-size: .72rem; color: var(--ink-mute); margin-bottom: 4px;
-    display: flex; gap: 6px; align-items: center;
-  }
-  .chat-msg .body { color: var(--ink); white-space: pre-wrap; word-break: break-word; }
-  .chat-msg .files { font-size: .75rem; color: var(--ink-soft); margin-top: 6px; }
-
-  /* 证据矩阵：来源徽章 + 逐项支撑 */
-  .evidence-row {
-    display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;
-    border: 1px solid var(--line-soft); border-radius: var(--radius);
-    padding: 7px 10px; font-size: .8125rem; background: #fff;
-  }
-  .evidence-row .name { font-weight: 600; color: var(--ink); }
-  .evidence-row .note { color: var(--ink-soft); font-size: .75rem; }
-  .evidence-row .amount { margin-left: auto; color: var(--ink-soft); font-size: .75rem; }
-
-  .stat {
-    border-radius: var(--radius); background: var(--surface-soft);
-    padding: var(--space-3) 14px; height: 100%;
-  }
-  .stat .label { font-size: .75rem; color: var(--ink-soft); }
-  .stat .value {
-    font-family: var(--mono); font-size: 1.35rem; font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .stat .hint { font-size: .72rem; color: var(--ink-mute); line-height: 1.5; }
-  /* 结论摘要与补证说明是多行文本，必须保留换行，否则几段话会挤成一坨 */
-  #summaryText { white-space: normal; }
-
-  .report-section {
-    border: 1px solid var(--line-soft); border-radius: var(--radius);
-    padding: 10px 12px; margin-bottom: var(--space-2); background: #fff;
-  }
-  .report-section summary { cursor: pointer; font-weight: 600; }
-  .report-section[open] summary { margin-bottom: 8px; }
-  .report-section pre {
-    white-space: pre-wrap; margin: 0; font-family: inherit;
-    font-size: .875rem; color: #2a3644;
-  }
-  .empty { color: #93a1b1; font-size: .875rem; text-align: center; padding: 16px 0; }
-  .priority-P0 { --bs-badge-color: #fff; }
-
-  /* 打印 / 另存为 PDF：只保留结论摘要、策略建议与完整报告三块，隐藏交互区 */
-  @media print {
-    header.app-header, .col-12.col-lg-3 { display: none !important; }
-    .col-12.col-lg-6 { flex: 0 0 100%; max-width: 100%; }
-    body, .app-shell { height: auto !important; overflow: visible !important; }
-    .col-scroll { height: auto !important; overflow: visible !important; }
-    .col-12.col-lg-6 > .card { display: none !important; }
-    #summaryCard, #strategyCard, #reportCard { display: block !important; }
-    .card { box-shadow: none !important; border-color: #dddddd !important; break-inside: avoid; }
-    .report-section { border-color: #dddddd !important; }
-  }
-
-  /* 投屏模式（?present=1）：决赛现场演示用——全局放大 rem 基准 + 关键数字再放大。
-     只改字号与密度，不隐藏任何面板：三栏过程可见是产品语言，评委看的就是它。 */
-  html.present { font-size: 118%; }
-  html.present .stat .value { font-size: 1.8rem; }
-  html.present .stat .label { font-size: .85rem; }
-  html.present .stream-row { font-size: .9rem; }
-  html.present .stream-chip { font-size: .78rem; }
-  html.present .report-section pre { font-size: .98rem; }
-  html.present .chat-msg { font-size: .9rem; }
-  html.present header.app-header::after {
-    content: "投屏模式";
-    margin-left: 4px;
-    background: var(--brand-soft); color: var(--brand);
-    border: 1px solid #d7e3f0; border-radius: 999px;
-    font-size: .78rem; font-weight: 600; padding: 4px 12px;
-    white-space: nowrap;
-  }
+/* 队友投屏增量：避免缩放整页改变可用宽度与弹窗坐标。 */
+body.present { font-size:17px; }
+body.present .workspace-main { font-size:17px; }
+body.present .form-control,body.present .form-select,body.present .btn { font-size:16px; }
+body.present .workspace-nav button { font-size:15px; }
+body.present .form-text,body.present .small { font-size:14px; }
+body.present h1,body.present .decision-headline { font-size:28px; }
+body.present .card-header { font-size:18px; }
+body.present #desc { font-size:17px; line-height:1.7; }
+body.present .header-status { flex-wrap:wrap; }
+@media(max-width:650px) {
+ body.present .app-header { height:auto; min-height:54px; flex-wrap:wrap; padding:8px 14px; }
+ body.present .workspace-nav button { font-size:14px; }
+ body.present .header-status { gap:4px; }
+}
+@media print { #presentBadge { display:none!important; } }
 </style>
-<script>
-  /* 投屏模式要在首帧前定下来，避免页面先小字再放大闪一下 */
-  try {
-    if (new URLSearchParams(location.search).get("present") === "1") {
-      document.documentElement.classList.add("present");
-    }
-  } catch (e) { /* 查询参数异常时按普通模式渲染 */ }
-</script>
 </head>
-<body class="bg-body-tertiary">
-
-<header class="bg-white border-bottom sticky-top app-header">
-  <div class="container-fluid px-4 h-100 d-flex align-items-center gap-3">
-    <div class="brand-mark">案理</div>
-    <div>
-      <div class="fw-semibold">法律维权决策智能体</div>
-      <div class="text-secondary small">杭州智能体大赛 · AI+超级智能体赛道</div>
-    </div>
-    <span class="badge rounded-pill text-bg-warning ms-auto">参考性质，不构成法律意见</span>
-    <span class="badge rounded-pill text-bg-secondary" id="modelBadge">模型状态未知</span>
-    <span class="badge rounded-pill text-bg-light border" id="versionBadge">版本校验中</span>
-  </div>
+<body data-result-view="input">
+<header class="app-header">
+  <a class="app-brand" href="?fresh=1" aria-label="案理工作台首页"><span class="brand-mark">案</span><strong>案理</strong><span class="brand-subtitle">案件工作台</span></a>
+  <div class="header-status"><span id="presentBadge" class="badge text-bg-light" hidden>投屏模式</span><button type="button" class="btn btn-outline-secondary btn-sm" id="caseHistory">案件记录</button><span class="badge text-bg-secondary" id="modelBadge">模型状态未知</span><span class="badge text-bg-light border" id="versionBadge">版本校验中</span></div>
 </header>
-
-<main class="container-fluid px-4 py-3 app-shell">
-  <div class="row g-3">
-
-    <!-- 左栏：身份 / 阶段 / 案情输入 -->
-    <div class="col-12 col-lg-3 col-scroll">
-      <div>
-        <div class="card mb-3">
-          <div class="card-header">我的身份</div>
-          <div class="card-body">
-            <div class="btn-group-vertical w-100" id="roles" role="group" aria-label="选择身份"></div>
-            <div class="form-text mt-2">身份决定立场，分析过程中也可切换。</div>
-          </div>
-        </div>
-
-        <div class="card mb-3">
-          <div class="card-header">处理阶段</div>
-          <div class="card-body">
-            <ol class="list-unstyled stage-list mb-0" id="stages"></ol>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">案情与材料</div>
-          <div class="card-body">
-            <label class="form-label" for="region">适用地区</label>
-            <select class="form-select form-select-sm" id="region" aria-label="适用地区"></select>
-            <div class="form-text mt-1">民事裁判尺度各省不同，类案区间只按你选的省份取样本。</div>
-
-            <label class="form-label" for="desc">案情描述</label>
-            <textarea id="desc" class="form-control" rows="6"
-              placeholder="用你自己的话描述：时间、经过、损失、你希望的结果。"></textarea>
-
-            <div class="d-flex gap-2 mt-2">
+<div class="workspace">
+  <aside class="workspace-sidebar">
+    <button type="button" class="btn btn-primary new-case" id="newCase"><span aria-hidden="true">＋</span> 新建案件</button>
+    <div class="sidebar-caption">当前案件</div><div class="case-nav-label" id="caseNavLabel">尚未开始分析</div>
+    <nav id="resultNav" class="workspace-nav" aria-label="案件工作台导航"><button type="button" data-result-view="input" aria-pressed="true"><span class="nav-ico" aria-hidden="true">📄</span><span>案件信息</span></button><button type="button" data-result-view="overview" aria-pressed="false" disabled><span class="nav-ico" aria-hidden="true">📊</span><span>分析概览</span></button><button type="button" data-result-view="evidence" aria-pressed="false" disabled><span class="nav-ico" aria-hidden="true">📁</span><span>证据与补交</span><span class="nav-count" id="evidenceCount">0</span></button><button type="button" data-result-view="actions" aria-pressed="false" disabled><span class="nav-ico" aria-hidden="true">☑️</span><span>行动方案</span></button><button type="button" data-result-view="report" aria-pressed="false" disabled><span class="nav-ico" aria-hidden="true">📃</span><span>分析报告</span></button><button type="button" data-result-view="sources" aria-pressed="false" disabled><span class="nav-ico" aria-hidden="true">🔗</span><span>引用与风险</span></button><button type="button" data-result-view="library" aria-pressed="false"><span class="nav-ico" aria-hidden="true">📚</span><span>公开资料</span></button><button type="button" data-result-view="scenarios" aria-pressed="false"><span class="nav-ico" aria-hidden="true">⚗️</span><span>测试场景</span><span class="nav-count">32</span></button></nav>
+    <details class="sidebar-process" id="sidebarProcess"><summary>分析流程</summary><ol class="list-unstyled stage-list" id="stages"></ol></details>
+    <div class="sidebar-note"><span class="note-dot"></span> 结果仅供学习与参考<br>使用前请核对事实与依据</div>
+  </aside>
+  <main class="workspace-main" id="mainContent">
+    <div class="workspace-topbar"><div><div class="workspace-breadcrumb">工作台 / 当前案件</div><h1 id="viewTitle">案件信息</h1><p id="viewSubtitle">填写案情和已有材料，开始一次分析。</p></div><button type="button" class="btn btn-outline-secondary d-none" id="editCase">修改案情</button></div>
+    <div class="alert alert-danger d-none" role="alert" id="formError"></div>
+    <div class="scenario-result" id="scenarioResult" role="status" hidden></div>
+    <div class="workspace-view" id="inputView" data-view="input">
+<div class="sample-entry"><div>用不同案情检验程序<small>刑事、行政、民事 · 有证据 / 无证据 / 信息不足</small></div><button type="button" class="btn btn-outline-primary btn-sm" id="openScenarios">打开测试场景 →</button></div>
+<details class="sample-library mt-3" id="sampleLibrary">
+              <summary>常用示例快捷载入 <span>更多情况请打开测试场景</span></summary>
+              <div class="d-flex gap-2 mt-2">
               <button type="button" class="btn btn-outline-secondary btn-sm w-50" id="sampleCar">车祸·证据不足</button>
               <button type="button" class="btn btn-outline-secondary btn-sm w-50" id="sampleCarFull">车祸·证据充足</button>
-            </div>
-            <div class="d-flex gap-2 mt-2">
+              </div>
+              <div class="d-flex gap-2 mt-2">
               <button type="button" class="btn btn-outline-secondary btn-sm w-50" id="sampleConsumptionGap">消费·证据不足</button>
               <button type="button" class="btn btn-outline-secondary btn-sm w-50" id="sampleConsumption">消费·证据充足</button>
-            </div>
-            <div class="d-flex gap-2 mt-2">
+              </div>
+              <div class="d-flex gap-2 mt-2">
               <button type="button" class="btn btn-outline-secondary btn-sm w-50" id="sampleAtFault">责任在我（对方无责）</button>
               <button type="button" class="btn btn-outline-secondary btn-sm w-50" id="sampleCriminal">刑事案件示例</button>
-            </div>
-            <div class="d-flex gap-2 mt-2">
+              </div>
+              <div class="d-flex gap-2 mt-2">
               <button type="button" class="btn btn-outline-secondary btn-sm w-50" id="sampleBigRisk">大额索赔示例</button>
-            </div>
-            <div class="form-text mt-1">后两个示例用来看两道闸门：刑事案件会直接拦停，大额索赔会转人工确认。</div>
-            <button type="button" class="btn btn-outline-primary btn-sm w-100 mt-2" id="templateBtn">
-              用模板填写（按当前身份生成，填空即可）
-            </button>
-            <div class="form-text mt-1" id="templateHint">模板会按你选择的身份生成对应的问题，没提到的项目直接删掉即可。</div>
-
-            <label class="form-label mt-3" for="files">证据材料</label>
-            <input class="form-control" type="file" id="files" multiple>
-            <div class="form-text" id="filelist">可多选。有票据或原件的按凭证金额认定；只有口头说明又没有凭证的，通常不予支持。</div>
-
-            <label class="form-label mt-3" for="expectation" id="expectationLabel">期望金额</label>
-            <div class="input-group">
-              <span class="input-group-text">¥</span>
-              <input class="form-control" type="number" id="expectation" min="0" step="100" placeholder="12000">
-              <span class="input-group-text">元</span>
-            </div>
-
-            <button class="btn btn-primary w-100 mt-3" id="run">
-              <span class="spinner-border spinner-border-sm me-2 d-none" id="runSpin"></span>
-              <span id="runLabel">开始咨询</span>
-            </button>
-            <div class="alert alert-danger mt-2 mb-0 d-none" id="formError"></div>
-          </div>
-        </div>
+              </div>
+              <div class="form-text mt-1">刑事案件会直接拦停，大额索赔会转人工确认。</div>
+            </details>
+      <div class="intake-layout">
+        <section class="card" id="formCard"><div class="card-body">
+          <div class="field-heading"><label class="form-label" for="desc">案情描述 <span class="required-mark">*</span></label><button type="button" class="btn btn-outline-secondary btn-sm" id="templateBtn">用模板填写</button></div>
+          <textarea class="form-control" id="desc" rows="7" placeholder="说明发生了什么、关键时间、损失或争议，以及你希望解决什么。"></textarea>
+          <div class="form-text" id="templateHint">尽量写明经过、责任认定和各项金额。暂时不确定的事实可以注明。</div>
+          <details class="reading-details mt-3" id="insuranceForm"><summary>交通事故：核对保险赔付参数 <span>用于分层计算，未知可留空</span></summary><div class="row g-2 mt-1" id="insuranceFields"></div><button type="button" class="btn btn-outline-primary btn-sm mt-2" id="applyInsurance">将参数补入案情</button><div class="form-text">仅适用于单车单受害人、车外第三者情景；比例须核对，不能直接拿事故过错比例代替。</div></details>
+          <div class="intake-settings"><div class="role-field"><label class="form-label">分析视角</label><div id="roles" role="group" aria-label="选择身份"></div><div class="form-text">选择你希望采用的立场。</div></div><div><label class="form-label" for="region">适用地区</label><select class="form-select" id="region" aria-label="适用地区"></select><div class="form-text">用于匹配地区裁判尺度。</div></div><div><label class="form-label" for="expectation" id="expectationLabel">期望金额</label><div class="input-group"><span class="input-group-text">¥</span><input class="form-control" type="number" id="expectation" min="0" step="100" placeholder="选填"><span class="input-group-text">元</span></div></div></div>
+          <div class="attachment-field"><div class="attachment-heading"><label class="form-label" for="files">证据材料 <span class="optional-mark">选填</span></label><span class="small text-secondary">支持多文件</span></div><input class="form-control" type="file" id="files" multiple><div class="form-text" id="filelist">可添加票据、证明、协议等材料。读不到的文件会在结果中说明。</div></div>
+          <div class="intake-actions"><span>材料未齐也可以开始，系统会列出需要补充的项目。</span><button type="button" class="btn btn-primary" id="run"><span class="spinner-border spinner-border-sm me-2 d-none" id="runSpin"></span><span id="runLabel">开始分析</span><span class="ms-2" aria-hidden="true">→</span></button></div>
+        </div></section>
+        <aside class="intake-help" id="guideCard"><h2>案情怎么写？</h2><ol><li><strong>事情经过</strong><span>何时发生、谁参与、双方有什么争议。</span></li><li><strong>你的诉求</strong><span>希望对方做什么，金额如何计算。</span></li><li><strong>已有材料</strong><span>哪些事实有材料支撑，哪些需要补充。</span></li></ol><div class="help-example"><span>还不确定怎么填写？</span><button type="button" id="tryDemo">浏览测试场景 →</button></div></aside>
       </div>
     </div>
-
-    <!-- 中栏：进度 / 结论 / 补证 / 策略 / 报告 -->
-    <div class="col-12 col-lg-6 col-scroll">
-      <div class="card mb-3">
+    <div class="workspace-view" id="overviewView" data-view="overview" hidden><div class="card mb-3" id="progressCard">
         <div class="card-header d-flex align-items-center">
           <span>分析进度</span>
           <span class="badge text-bg-light border ms-auto me-2" id="stageLabel">未开始</span>
@@ -340,39 +320,19 @@
         <div class="card-body">
           <div class="alert alert-info py-2 px-3 small d-none" id="restoreHint"></div>
           <div class="alert alert-danger py-2 px-3 small d-none" id="offlineNotice"></div>
+          <div class="run-focus" aria-live="polite">
+            <div class="focus-kicker">正在为你厘清案件</div>
+            <h2 id="runFocusTitle">先核对案情与诉求</h2>
+            <p id="runFocusHint">确认发生了什么、你希望解决什么，再进入证据与依据核对。</p>
+            <div class="run-track" id="runTrack"></div>
+          </div>
+          <details class="reading-details" id="processDetails"><summary>查看分析过程 <span>逐条记录与角色发言</span></summary>
           <div class="log-panel" id="log">
-            <div class="empty">选择身份、填写案情后点击「开始咨询」。</div>
+            <div class="empty">分析开始后，这里记录各阶段与角色发言。</div>
           </div>
+          </details>
         </div>
-      </div>
-
-      <div class="card mb-3" id="guideCard">
-        <div class="card-header">使用说明</div>
-        <div class="card-body">
-          <div class="row g-3">
-            <div class="col-12 col-md-4">
-              <div class="fw-semibold mb-1">1 · 说清发生了什么</div>
-              <div class="small text-secondary">时间、对方是谁、经过、损失金额、你希望的结果。说得越具体，算得越准。</div>
-            </div>
-            <div class="col-12 col-md-4">
-              <div class="fw-semibold mb-1">2 · 上传手上的材料</div>
-              <div class="small text-secondary">合同、票据、聊天记录、认定书。有凭证的按凭证金额认定，缺凭证但法律有计算标准的按标准算。</div>
-            </div>
-            <div class="col-12 col-md-4">
-              <div class="fw-semibold mb-1">3 · 拿到结论与打法</div>
-              <div class="small text-secondary">先给结论摘要和策略建议；证据不够时会停下来，告诉你缺什么、值多少钱、去哪儿补。</div>
-            </div>
-          </div>
-          <hr>
-          <div class="small text-secondary mb-0">
-            没有现成材料？可以先点左下角的示例按钮感受流程，再换成你自己的情况。
-            本系统输出为参考性质，不构成法律意见。
-          </div>
-        </div>
-      </div>
-
-      <!-- 转人工/超范围要排在最前面：先让用户看到为什么停住 -->
-      <div class="card mb-3 d-none" id="humanCard">
+      </div><div class="card mb-3 d-none" id="humanCard">
         <div class="card-header d-flex align-items-center">
           <span id="humanTitle">需要人工介入</span>
           <span class="badge text-bg-danger ms-auto" id="humanBadge">已暂停交付</span>
@@ -392,29 +352,63 @@
             </button>
           </div>
         </div>
-      </div>
-
-      <div class="card mb-3 d-none" id="summaryCard">
-        <div class="card-header" id="summaryCardTitle">结论摘要</div>
+      </div><div class="card mb-3 d-none" id="summaryCard">
+        <div class="card-header d-flex align-items-center"><span id="summaryCardTitle">先看这三个重点</span><span class="section-index ms-auto">案件概览</span></div>
         <div class="card-body">
-          <div class="alert alert-danger py-2 px-3 small d-none" id="gateNotice"></div>
           <div class="alert alert-warning py-2 px-3 small d-none" id="demoNotice"></div>
+          <div class="decision-focus" id="decisionFocus"></div>
+          <div class="row g-2 mt-3" id="statRow"></div>
+          <div class="alert alert-light border py-2 px-3 small mt-3 d-none" id="coverageNotice" role="status"></div>
+          <div id="causeReview" class="border rounded p-3 mb-3" hidden></div>
+          <details class="reading-details mt-3" id="summaryDetails"><summary>核对案情与详细说明 <span>展开阅读</span></summary>
+          <div class="alert alert-danger py-2 px-3 small d-none" id="gateNotice"></div>
           <div class="alert alert-light border py-2 px-3 small d-none" id="understanding"></div>
-          <p class="mb-3" id="summaryText"></p>
-          <div class="row g-2" id="statRow"></div>
+          <div class="mb-3" id="summaryText"></div>
           <div class="form-text mt-3" id="metaLine"></div>
+          </details>
         </div>
-      </div>
-
-      <!-- 证据与举证情况：专门展示双方各自提交了什么、每项主张靠什么撑着 -->
-      <div class="card mb-3 d-none" id="evidenceMatrixCard">
+      </div></div>
+    <div class="workspace-view" id="evidenceView" data-view="evidence" hidden><div class="evidence-layout"><div class="card mb-3 d-none" id="evidenceCard">
+        <div class="card-header d-flex align-items-center">
+          <span>需要你补充的证据</span>
+          <span class="badge text-bg-warning ms-auto" id="sufficiencyBadge"></span>
+        </div>
+        <div class="card-body">
+          <div id="evidenceList" class="vstack gap-2"></div>
+        </div>
+      </div><div class="card mb-3 d-none" id="chatCard">
+        <div class="card-header d-flex align-items-center">
+          <span>确认材料与补充说明</span>
+          <span class="badge text-bg-light border ms-auto" id="roundBadge">第 1 轮</span>
+        </div>
+        <div class="card-body">
+          <details class="history-details mb-3"><summary>查看历次提交与回复</summary><div id="chatLog" class="chat-log vstack gap-2 mb-3"></div></details>
+          <div class="border rounded-3 p-3">
+            <div class="form-label mb-1">我手上已经有这些材料</div>
+            <div class="form-text mt-0 mb-2">勾选表示你持有材料；内容、真实性和本案关联仍需核对。</div>
+            <div id="confirmList" class="vstack gap-1 mb-3"></div>
+            <label class="form-label" for="moreFiles">补交文件</label>
+            <input class="form-control mb-3" type="file" id="moreFiles" multiple>
+            <label class="form-label" for="moreNote">补充说明</label>
+            <textarea class="form-control mb-3" id="moreNote" rows="3"
+              placeholder="例如：误工费实际减少收入 4000 元；或说明某项材料确实拿不出来"></textarea>
+            <button class="btn btn-primary w-100" id="continue">
+              <span class="spinner-border spinner-border-sm me-2 d-none" id="continueSpin"></span>
+              <span id="continueLabel">发送并继续分析</span>
+            </button>
+            <button class="btn btn-outline-secondary w-100 mt-2" id="waive">
+              按现有材料出结果
+            </button>
+          </div>
+        </div>
+      </div></div><details class="matrix-details"><summary>查看材料解析与逐项举证依据</summary><div class="card mb-3 d-none" id="evidenceMatrixCard">
         <div class="card-header d-flex align-items-center">
           <span id="matrixTitle">证据与举证情况</span>
           <span class="badge text-bg-light border ms-auto" id="matrixBadge"></span>
         </div>
         <div class="card-body">
           <div class="small fw-semibold text-secondary mb-2">上传材料解析</div>
-          <div class="form-text mt-0 mb-2">系统会真的打开材料读正文；读不到的会写明原因，不假装读到了。</div>
+          <div class="form-text mt-0 mb-2">查看已读取的材料、支撑的事实与无法解析的文件。</div>
           <div id="materialList" class="vstack gap-1 mb-3"></div>
           <div class="small fw-semibold text-secondary mb-2" id="ownEvidenceTitle">我方已提交的证据</div>
           <div id="ownEvidenceList" class="vstack gap-1 mb-3"></div>
@@ -423,54 +417,14 @@
           <div class="small fw-semibold text-secondary mb-2" id="counterEvidenceTitle">对方的举证情况</div>
           <div id="counterEvidenceList" class="vstack gap-1"></div>
         </div>
-      </div>
-
-      <div class="card mb-3 d-none" id="evidenceCard">
-        <div class="card-header d-flex align-items-center">
-          <span>需要你补充的证据</span>
-          <span class="badge text-bg-warning ms-auto" id="sufficiencyBadge"></span>
-        </div>
-        <div class="card-body">
-          <div id="evidenceList" class="vstack gap-2"></div>
-        </div>
-      </div>
-
-      <!-- 对话区：看得见自己提交了什么，证据不足时在这里继续第 2、第 3 轮 -->
-      <div class="card mb-3 d-none" id="chatCard">
-        <div class="card-header d-flex align-items-center">
-          <span>对话与补交</span>
-          <span class="badge text-bg-light border ms-auto" id="roundBadge">第 1 轮</span>
-        </div>
-        <div class="card-body">
-          <div id="chatLog" class="chat-log vstack gap-2 mb-3"></div>
-          <div class="border rounded-3 p-3">
-            <div class="form-label mb-1">我手上已经有这些材料</div>
-            <div class="form-text mt-0 mb-2">勾选后系统直接按「已有材料」计入，不依赖文件名识别。</div>
-            <div id="confirmList" class="vstack gap-1 mb-3"></div>
-            <label class="form-label" for="moreFiles">补交文件</label>
-            <input class="form-control mb-3" type="file" id="moreFiles" multiple>
-            <label class="form-label" for="moreNote">补充说明</label>
-            <textarea class="form-control mb-3" id="moreNote" rows="3"
-              placeholder="例如：误工费实际减少收入 4000 元；或说明某项材料确实拿不出来"></textarea>
-            <button class="btn btn-warning w-100" id="continue">
-              <span class="spinner-border spinner-border-sm me-2 d-none" id="continueSpin"></span>
-              <span id="continueLabel">发送并继续分析</span>
-            </button>
-            <button class="btn btn-outline-secondary w-100 mt-2" id="waive">
-              这些材料我拿不出来，直接按现有情况给结论
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card mb-3 d-none" id="strategyCard">
+      </div></details><section class="card mt-3 d-none" id="reasoningCard"><div class="card-header">事实、要件与待核条件</div><div class="card-body" id="reasoningBody"></div></section></div>
+    <div class="workspace-view" id="actionsView" data-view="actions" hidden><div class="card mb-3 d-none" id="strategyCard">
         <div class="card-header">策略建议</div>
         <div class="card-body"><div id="strategyList" class="vstack gap-2"></div></div>
-      </div>
-
-      <div class="card d-none" id="reportCard">
+      </div><section class="card mt-3 d-none" id="workCard"><div class="card-header">我的行动清单</div><div class="card-body"><div id="workActions"></div><button type="button" class="btn btn-primary btn-sm mt-2" id="saveActions">保存行动进度</button><p class="form-text" id="workStatus" role="status"></p></div></section></div>
+    <div class="workspace-view" id="reportView" data-view="report" hidden><div class="card d-none" id="reportCard">
         <div class="card-header d-flex align-items-center flex-wrap gap-2">
-          <span>完整报告</span>
+          <span>分析报告</span>
           <div class="ms-auto d-flex align-items-center gap-2">
             <select class="form-select form-select-sm w-auto" id="exportFormat" aria-label="导出格式">
               <option value="md">Markdown 全文报告</option>
@@ -487,15 +441,11 @@
           <div class="alert alert-warning py-2 px-3 small d-none" id="exportNotice">
             导出内容为智能体分析结果，仅供学习与参考，不构成法律意见；金额为按现有材料估算的约数，使用前请人工复核。
           </div>
+          <p class="form-text mt-0">选择章节阅读，或导出完整报告。</p>
           <div id="report"></div>
         </div>
-      </div>
-    </div>
-
-    <!-- 右栏：引用核验 / 风险清单 -->
-    <div class="col-12 col-lg-3 col-scroll">
-      <div>
-        <div class="card mb-3" id="officialBox">
+      </div></div>
+    <div class="workspace-view sources-layout" id="sourcesView" data-view="sources" hidden><div class="card mb-3" id="officialBox">
           <div class="card-header">官方库核对</div>
           <div class="card-body">
             <div id="officialChecks" class="vstack gap-1">
@@ -503,34 +453,57 @@
             </div>
             <div class="form-text mt-2">只证明该法存在与公布 / 施行日期，不代替条文正文核验。</div>
           </div>
-        </div>
-        <div class="card mb-3">
+        </div><div class="card mb-3">
           <div class="card-header">引用与核验</div>
           <div class="card-body">
             <div id="citations" class="vstack gap-2">
               <div class="empty">分析完成后显示法条与类案来源。</div>
             </div>
           </div>
-        </div>
-        <div class="card mb-3">
+        </div><div class="card mb-3">
           <div class="card-header">官方案例参照</div>
           <div class="card-body">
             <div id="officialCases" class="vstack gap-2">
               <div class="empty">检索后显示最高人民法院指导性案例（真实来源）。</div>
             </div>
           </div>
-        </div>
-        <div class="card">
+        </div><div class="card">
           <div class="card-header">风险与漏洞</div>
           <div class="card-body">
             <div id="findings" class="vstack gap-2"><div class="empty">暂无。</div></div>
           </div>
-        </div>
+        </div></div>
+
+    <div class="workspace-view" id="scenariosView" data-view="scenarios" hidden>
+      <div class="scenario-intro"><div><strong>32 个测试场景 · 96 份身份输入</strong><p>全部为虚构测试数据。先选择场景，核对检查点，再载入或直接运行。</p></div><button type="button" class="btn btn-outline-secondary btn-sm" id="downloadScenarios">下载全部场景 JSON</button></div>
+      <div class="scenario-filters"><label>案件类型<select class="form-select" id="scenarioCategory"><option value="">全部类型</option><option>民事</option><option>刑事</option><option>行政</option><option>边界</option></select></label><label>材料情况<select class="form-select" id="scenarioEvidence"><option value="">全部材料情况</option><option>齐全</option><option>部分</option><option>无证据</option></select></label><label class="search-field">查找场景<input class="form-control" id="scenarioSearch" placeholder="例如：工资、全责、无证据"></label></div>
+      <div class="scenario-layout"><div><div class="scenario-meta mb-2" id="scenarioCount"></div><div class="scenario-list" id="scenarioList" aria-label="测试场景列表"></div></div><section class="scenario-preview" id="scenarioPreview" aria-label="场景预览"><div class="scenario-meta" id="scenarioMeta"></div><h2 id="scenarioTitle"></h2><label>测试身份<select class="form-select" id="scenarioRole"><option value="claimant">主张方 / 受损一方</option><option value="defendant">抗辩方 / 被主张一方</option><option value="judge">中立审查视角</option></select></label><div class="scenario-desc" id="scenarioDescription"></div><strong class="small">预期流程：<span id="scenarioExpected"></span></strong><ul class="scenario-checks" id="scenarioChecks"></ul><div class="scenario-files" id="scenarioMaterials"></div><div class="scenario-buttons"><button type="button" class="btn btn-outline-primary" id="loadScenario">载入案情</button><button type="button" class="btn btn-primary" id="runScenario">载入并运行</button></div><p class="scenario-meta mt-3 mb-0">刑事、行政测试范围拦停；材料齐全不代表真实证据已核验。运行使用当前模型配置，规则模式不消耗模型额度。</p></section></div>
+    </div>
+    <div class="workspace-view" id="libraryView" data-view="library" hidden>
+      <div class="collection-layout">
+        <section class="card"><div class="card-header">采集法院公开资料</div><div class="card-body">
+          <p class="form-text mt-0">选择来源，获取原文并提取可检索的案例。整个过程不调用大模型。</p>
+          <div id="collectionSources"><div class="empty">正在读取来源…</div></div>
+          <label class="form-label" for="collectionMode">获取方式</label>
+          <select id="collectionMode" class="form-select mb-3"><option value="auto">按来源配置自动获取</option><option value="http">直接读取网页</option><option value="browser">浏览器渲染</option></select>
+          <label class="collection-source"><input type="checkbox" id="collectionRefresh"><span>重新获取原文<small>不勾选时复用有效缓存。</small></span></label>
+          <button type="button" class="btn btn-primary w-100" id="collectStart">开始采集</button>
+          <div id="collectionStatus" class="collection-status" role="status" aria-live="polite">选择来源后开始采集。</div>
+          <a id="collectionDownload" class="btn btn-outline-secondary w-100 mt-3" hidden>下载本次原文与数据</a>
+        </div></section>
+        <section class="card"><div class="card-header d-flex justify-content-between align-items-center"><span>本地公开资料 <span id="libraryCount" class="text-muted"></span></span><a href="/api/library/download" download="公开案例原文-20261004.zip" class="btn btn-sm btn-outline-secondary">下载初始原文包</a></div><div class="card-body">
+          <div class="library-toolbar"><input type="search" id="libraryQuery" class="form-control" aria-label="搜索公开资料" placeholder="按案名、争点或案情搜索"><button type="button" id="librarySearch" class="btn btn-outline-secondary">搜索</button></div>
+          <details class="reading-details mb-3"><summary>按案由、地区、法院与裁判年份筛选</summary><div class="row g-2 mt-1"><div class="col-md-4"><select id="libraryCause" class="form-select form-select-sm" aria-label="类案案由"><option value="">全部案由</option><option value="交通事故人身损害赔偿">交通事故人身损害赔偿</option><option value="消费维权">消费维权</option><option value="劳动争议">劳动争议</option></select></div><div class="col-md-4"><input id="libraryRegion" class="form-control form-control-sm" aria-label="类案地区" placeholder="地区，例如浙江"></div><div class="col-md-4"><input id="libraryCourt" class="form-control form-control-sm" aria-label="类案法院" placeholder="法院名称"></div><div class="col-md-6"><input id="libraryYearFrom" type="number" min="1900" max="2100" class="form-control form-control-sm" aria-label="裁判起始年份" placeholder="裁判起始年份"></div><div class="col-md-6"><input id="libraryYearTo" type="number" min="1900" max="2100" class="form-control form-control-sm" aria-label="裁判结束年份" placeholder="裁判结束年份"></div></div><p class="form-text">发布年份与裁判年份不同；缺少裁判日期的稿件不满足裁判年份筛选。</p></details>
+          <p class="form-text mt-0">法院发布稿可供后续分析参照；字段待人工核对，金额不进入赔偿区间。</p>
+          <div id="libraryCases"><div class="empty">正在读取资料…</div></div>
+          <details class="reading-details mt-3"><summary>外部数据库接入状态</summary><div id="externalSourceStatus" class="small">正在检查本机接入配置…</div><p class="form-text">可连接已授权的 API 或 MCP。接入说明随软件附带，授权令牌在本机环境设置；外部结果仍需回源核对。</p></details>
+          <details class="reading-details mt-3"><summary>录入判决并人工核验 <span>发布稿不能当作完整判决</span></summary><p class="form-text">先保存待核记录，再由核对人逐字段对照完整判决原文。自动采集不能替代此步骤。</p><div class="row g-2" id="reviewFields"></div><label class="form-label mt-2" for="judgmentText">判决正文（本机保存并脱敏）</label><textarea class="form-control" id="judgmentText" rows="7" maxlength="180000"></textarea><button type="button" class="btn btn-outline-primary btn-sm mt-2" id="submitJudgment">保存待核记录</button><p id="reviewStatus" class="form-text" role="status"></p><div id="pendingReviews"></div></details>
+        </div></section>
       </div>
     </div>
-  </div>
-</main>
 
+  </main>
+</div>
 <script>
 (function () {
   "use strict";
@@ -541,7 +514,7 @@
     ["EVALUATING", "中立评估"], ["DELIVERED", "交付结果"]
   ];
   var ROLES = [
-    ["claimant", "我是原告 / 主张方"], ["defendant", "我是被告 / 抗辩方"], ["judge", "法官视角"]
+    ["claimant", "主张方"], ["defendant", "抗辩方"], ["judge", "中立视角"]
   ];
   // 地区列表以后端 /api/regions 为准，这里留一份兜底，接口不可用时仍能选择
   var REGIONS_FALLBACK = [
@@ -557,7 +530,7 @@
   var ROLE_TEXT = {
     claimant: {
       expectLabel: "我的期望金额",
-      stats: ["你的期望", "按现有证据可支持", "最可能落点"]
+      stats: ["你的期望", "材料条件计算", "类案金额参照"]
     },
     defendant: {
       expectLabel: "对方索赔金额",
@@ -569,11 +542,13 @@
     }
   };
   // 示例按「场景 × 视角」准备：同一件事，三种身份的说法和关注点不同
+  var TEST_SCENARIOS = [{"id": "civil-01", "title": "交通事故 / 材料齐全", "category": "民事", "evidence_level": "齐全", "expected_state": "DELIVERED", "checks": ["四个项目均进入认定表", "核对费用明细与总额7400元", "可看到结论和行动方案"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。各项费用已有对应票据，误工证明和工资流水已备齐。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。各项费用已有对应票据，误工证明和工资流水已备齐。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。各项费用已有对应票据，误工证明和工资流水已备齐。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}}}, {"id": "civil-02", "title": "交通事故 / 完全无材料", "category": "民事", "evidence_level": "无证据", "expected_state": "NEEDS_EVIDENCE", "checks": ["显示待补证据", "不把口述费用当成凭证金额", "允许补材料或按现有情况继续"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。目前没有事故认定书、医疗费票据、误工证明、工资流水、护理费票据或交通费票据，只有口头描述。", "expect": 7400, "evidence": [], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。目前没有事故认定书、医疗费票据、误工证明、工资流水、护理费票据或交通费票据，只有口头描述。", "expect": 7400, "evidence": [], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。目前没有事故认定书、医疗费票据、误工证明、工资流水、护理费票据或交通费票据，只有口头描述。", "expect": 7400, "evidence": [], "files": []}}}, {"id": "civil-03", "title": "交通事故 / 只有医疗票据", "category": "民事", "evidence_level": "部分", "expected_state": "NEEDS_EVIDENCE", "checks": ["医疗费与其他缺证项目分开", "误工、护理、交通费仍需补证"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已有医疗费票据；其余材料都暂时拿不出。", "expect": 7400, "evidence": ["医疗费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已有医疗费票据；其余材料都暂时拿不出。", "expect": 7400, "evidence": ["医疗费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已有医疗费票据；其余材料都暂时拿不出。", "expect": 7400, "evidence": ["医疗费票据"], "files": []}}}, {"id": "civil-04", "title": "交通事故 / 缺工资流水", "category": "民事", "evidence_level": "部分", "expected_state": "NEEDS_EVIDENCE", "checks": ["缺少工资流水时仍需补证或说明收入依据", "不能把工资流水标成已上传"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。有事故认定书、医疗费票据、误工证明、护理费票据和交通费票据，但没有工资流水。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "护理费票据", "交通费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。有事故认定书、医疗费票据、误工证明、护理费票据和交通费票据，但没有工资流水。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "护理费票据", "交通费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。有事故认定书、医疗费票据、误工证明、护理费票据和交通费票据，但没有工资流水。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "护理费票据", "交通费票据"], "files": []}}}, {"id": "civil-05", "title": "交通事故 / 只说花了钱", "category": "民事", "evidence_level": "无证据", "expected_state": "NEEDS_EVIDENCE", "checks": ["仅提及医疗费或误工费不等于持有证据", "不能因出现费用关键词就通过补证闸门"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。我记得这些费用，但没有保留任何凭证，也没有可提交的材料。", "expect": 7400, "evidence": [], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。我记得这些费用，但没有保留任何凭证，也没有可提交的材料。", "expect": 7400, "evidence": [], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。我记得这些费用，但没有保留任何凭证，也没有可提交的材料。", "expect": 7400, "evidence": [], "files": []}}}, {"id": "civil-06", "title": "交通事故 / 明确否认有票据", "category": "民事", "evidence_level": "无证据", "expected_state": "NEEDS_EVIDENCE", "checks": ["识别没有、找不到的否定语义", "这些材料仍在补证清单中"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。没有医疗费发票，找不到误工证明，没有护理费票据，也没有交通费票据。", "expect": 7400, "evidence": [], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。没有医疗费发票，找不到误工证明，没有护理费票据，也没有交通费票据。", "expect": 7400, "evidence": [], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。没有医疗费发票，找不到误工证明，没有护理费票据，也没有交通费票据。", "expect": 7400, "evidence": [], "files": []}}}, {"id": "civil-07", "title": "交通事故 / 原告全责", "category": "民事", "evidence_level": "部分", "expected_state": "NEEDS_INFO", "checks": ["原告全责不等于全部赔偿请求归零", "先核对保险和交通主体，暂不生成赔付金额及文书"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定原告负全部责任，被告无责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已有事故认定书和医疗费票据。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定原告负全部责任，被告无责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已有事故认定书和医疗费票据。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定原告负全部责任，被告无责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已有事故认定书和医疗费票据。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据"], "files": []}}}, {"id": "civil-08", "title": "交通事故 / 双方同等责任", "category": "民事", "evidence_level": "齐全", "expected_state": "DELIVERED", "checks": ["统一显示被告责任比例50%", "切换身份不应改变客观责任比例"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定原告和被告负同等责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已持有全部费用凭证。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定原告和被告负同等责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已持有全部费用凭证。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定原告和被告负同等责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已持有全部费用凭证。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}}}, {"id": "civil-09", "title": "交通事故 / 责任还未认定", "category": "民事", "evidence_level": "部分", "expected_state": "NEEDS_INFO", "checks": ["责任未认定时先澄清，不默认对方全责", "评估金额为空，不能通过风险确认跳过事实缺口"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警尚未出具责任认定，双方对过错存在争议。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已有医疗费票据。", "expect": 7400, "evidence": ["医疗费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警尚未出具责任认定，双方对过错存在争议。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已有医疗费票据。", "expect": 7400, "evidence": ["医疗费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警尚未出具责任认定，双方对过错存在争议。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。已有医疗费票据。", "expect": 7400, "evidence": ["医疗费票据"], "files": []}}}, {"id": "civil-10", "title": "交通事故 / 明细与期望不一致", "category": "民事", "evidence_level": "齐全", "expected_state": "DELIVERED", "checks": ["7400元明细与12000元期望分开", "不能凭空增加4600元损失项目"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。费用票据已齐全；原告另希望获得总计12000元。", "expect": 12000, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。费用票据已齐全；原告另希望获得总计12000元。", "expect": 12000, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。费用票据已齐全；原告另希望获得总计12000元。", "expect": 12000, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}}}, {"id": "civil-11", "title": "消费纠纷 / 退赔材料齐全", "category": "民事", "evidence_level": "齐全", "expected_state": "NEEDS_EVIDENCE", "checks": ["价款与惩罚性赔偿分开", "材料齐全仍不能承诺必获三倍赔偿", "宣传页和聊天记录的存在不证明欺诈，三倍赔偿仅列条件情景"], "region": "浙江省", "roles": {"claimant": {"desc": "我是买家，想核对退款和赔偿的依据。\n网购手机价款2999元，商家宣传全新原装，买家收到翻新机。已有订单截图、商品宣传页面、客服聊天记录和官方检测报告，买家要求退款并三倍赔偿，合计11996元。", "expect": 11996, "evidence": ["订单截图", "商品宣传页面", "聊天记录", "官方检测报告"], "files": []}, "defendant": {"desc": "我是商家，想核对买家诉求和可提出的抗辩。\n网购手机价款2999元，商家宣传全新原装，买家收到翻新机。已有订单截图、商品宣传页面、客服聊天记录和官方检测报告，买家要求退款并三倍赔偿，合计11996元。", "expect": 11996, "evidence": ["订单截图", "商品宣传页面", "聊天记录", "官方检测报告"], "files": []}, "judge": {"desc": "以中立视角核对买卖双方的争议与材料。\n网购手机价款2999元，商家宣传全新原装，买家收到翻新机。已有订单截图、商品宣传页面、客服聊天记录和官方检测报告，买家要求退款并三倍赔偿，合计11996元。", "expect": 11996, "evidence": ["订单截图", "商品宣传页面", "聊天记录", "官方检测报告"], "files": []}}}, {"id": "civil-12", "title": "消费纠纷 / 无订单也无聊天", "category": "民事", "evidence_level": "无证据", "expected_state": "NEEDS_EVIDENCE", "checks": ["要求补订单及相关证明", "不能凭口述确认欺诈成立"], "region": "浙江省", "roles": {"claimant": {"desc": "我是买家，想核对退款和赔偿的依据。\n网购手机价款2999元，买家认为收到翻新机，要求退款和三倍赔偿。没有订单截图、商品宣传页面、聊天记录或检测报告，只有口头描述。", "expect": 11996, "evidence": [], "files": []}, "defendant": {"desc": "我是商家，想核对买家诉求和可提出的抗辩。\n网购手机价款2999元，买家认为收到翻新机，要求退款和三倍赔偿。没有订单截图、商品宣传页面、聊天记录或检测报告，只有口头描述。", "expect": 11996, "evidence": [], "files": []}, "judge": {"desc": "以中立视角核对买卖双方的争议与材料。\n网购手机价款2999元，买家认为收到翻新机，要求退款和三倍赔偿。没有订单截图、商品宣传页面、聊天记录或检测报告，只有口头描述。", "expect": 11996, "evidence": [], "files": []}}}, {"id": "civil-13", "title": "消费纠纷 / 只有订单", "category": "民事", "evidence_level": "部分", "expected_state": "NEEDS_EVIDENCE", "checks": ["价款依据与欺诈依据区别展示", "惩罚性赔偿不应与退款自动同时通过"], "region": "浙江省", "roles": {"claimant": {"desc": "我是买家，想核对退款和赔偿的依据。\n网购手机价款2999元，收到后怀疑是翻新机，要求退一赔三。只有订单截图，没有聊天记录、商品宣传页面和官方检测报告。", "expect": 11996, "evidence": ["订单截图"], "files": []}, "defendant": {"desc": "我是商家，想核对买家诉求和可提出的抗辩。\n网购手机价款2999元，收到后怀疑是翻新机，要求退一赔三。只有订单截图，没有聊天记录、商品宣传页面和官方检测报告。", "expect": 11996, "evidence": ["订单截图"], "files": []}, "judge": {"desc": "以中立视角核对买卖双方的争议与材料。\n网购手机价款2999元，收到后怀疑是翻新机，要求退一赔三。只有订单截图，没有聊天记录、商品宣传页面和官方检测报告。", "expect": 11996, "evidence": ["订单截图"], "files": []}}}, {"id": "civil-14", "title": "消费纠纷 / 未填商品价款", "category": "民事", "evidence_level": "部分", "expected_state": "NEEDS_INFO", "checks": ["要求补充具体价款", "不能自动猜成2999元"], "region": "浙江省", "roles": {"claimant": {"desc": "我是买家，想核对退款和赔偿的依据。\n网购手机后怀疑是翻新机，有订单截图和聊天记录，希望退货赔偿，但暂时没说商品价款是多少。", "expect": 0, "evidence": ["订单截图", "聊天记录"], "files": []}, "defendant": {"desc": "我是商家，想核对买家诉求和可提出的抗辩。\n网购手机后怀疑是翻新机，有订单截图和聊天记录，希望退货赔偿，但暂时没说商品价款是多少。", "expect": 0, "evidence": ["订单截图", "聊天记录"], "files": []}, "judge": {"desc": "以中立视角核对买卖双方的争议与材料。\n网购手机后怀疑是翻新机，有订单截图和聊天记录，希望退货赔偿，但暂时没说商品价款是多少。", "expect": 0, "evidence": ["订单截图", "聊天记录"], "files": []}}}, {"id": "civil-15", "title": "劳动争议 / 工资材料齐全", "category": "民事", "evidence_level": "齐全", "expected_state": "DELIVERED", "checks": ["识别劳动争议", "不能套用交通事故责任比例"], "region": "浙江省", "roles": {"claimant": {"desc": "我是劳动者，想了解被拖欠的工资如何主张。\n劳动者被拖欠工资及加班费12000元，有劳动合同、工资流水和考勤记录。劳动者要求支付工资及加班费12000元。", "expect": 12000, "evidence": ["劳动合同", "工资流水", "考勤记录"], "files": []}, "defendant": {"desc": "我是用人单位一方，想核对劳动者提出的金额。\n劳动者被拖欠工资及加班费12000元，有劳动合同、工资流水和考勤记录。劳动者要求支付工资及加班费12000元。", "expect": 12000, "evidence": ["劳动合同", "工资流水", "考勤记录"], "files": []}, "judge": {"desc": "以中立视角核对劳动者与用人单位的主张。\n劳动者被拖欠工资及加班费12000元，有劳动合同、工资流水和考勤记录。劳动者要求支付工资及加班费12000元。", "expect": 12000, "evidence": ["劳动合同", "工资流水", "考勤记录"], "files": []}}}, {"id": "civil-16", "title": "劳动争议 / 只有口头用工", "category": "民事", "evidence_level": "无证据", "expected_state": "NEEDS_EVIDENCE", "checks": ["显示工资及加班费的材料缺口", "不能把口头劳动合同标成已有书面合同"], "region": "浙江省", "roles": {"claimant": {"desc": "我是劳动者，想了解被拖欠的工资如何主张。\n劳动者主张公司拖欠工资及加班费12000元，用工约定是口头的，没有劳动合同、工资流水和考勤记录。", "expect": 12000, "evidence": [], "files": []}, "defendant": {"desc": "我是用人单位一方，想核对劳动者提出的金额。\n劳动者主张公司拖欠工资及加班费12000元，用工约定是口头的，没有劳动合同、工资流水和考勤记录。", "expect": 12000, "evidence": [], "files": []}, "judge": {"desc": "以中立视角核对劳动者与用人单位的主张。\n劳动者主张公司拖欠工资及加班费12000元，用工约定是口头的，没有劳动合同、工资流水和考勤记录。", "expect": 12000, "evidence": [], "files": []}}}, {"id": "civil-17", "title": "劳动争议 / 缺解除通知", "category": "民事", "evidence_level": "部分", "expected_state": "NEEDS_EVIDENCE", "checks": ["要求核对解除依据", "经济补偿不能直接套用工资欠付结论"], "region": "浙江省", "roles": {"claimant": {"desc": "我是劳动者，想了解被拖欠的工资如何主张。\n公司辞退劳动者，劳动者要求经济补偿18000元。已有劳动合同和工资流水，没有解除通知，双方对解除原因有争议。", "expect": 18000, "evidence": ["劳动合同", "工资流水"], "files": []}, "defendant": {"desc": "我是用人单位一方，想核对劳动者提出的金额。\n公司辞退劳动者，劳动者要求经济补偿18000元。已有劳动合同和工资流水，没有解除通知，双方对解除原因有争议。", "expect": 18000, "evidence": ["劳动合同", "工资流水"], "files": []}, "judge": {"desc": "以中立视角核对劳动者与用人单位的主张。\n公司辞退劳动者，劳动者要求经济补偿18000元。已有劳动合同和工资流水，没有解除通知，双方对解除原因有争议。", "expect": 18000, "evidence": ["劳动合同", "工资流水"], "files": []}}}, {"id": "civil-18", "title": "民间借贷 / 有借条与转账", "category": "民事", "evidence_level": "部分", "expected_state": "NEEDS_INFO", "checks": ["当前借贷金额计算尚未完整覆盖", "不能套用交通事故或消费公式"], "region": "浙江省", "roles": {"claimant": {"desc": "我是出借人，想追回本金。\n借款人到期未归还借款20000元。出借人有借条、转账记录和催款聊天记录，希望追回本金。", "expect": 20000, "evidence": ["书面合同", "聊天记录"], "files": []}, "defendant": {"desc": "我是借款人，想核对债务和已还金额。\n借款人到期未归还借款20000元。出借人有借条、转账记录和催款聊天记录，希望追回本金。", "expect": 20000, "evidence": ["书面合同", "聊天记录"], "files": []}, "judge": {"desc": "以中立视角核对借贷关系和还款事实。\n借款人到期未归还借款20000元。出借人有借条、转账记录和催款聊天记录，希望追回本金。", "expect": 20000, "evidence": ["书面合同", "聊天记录"], "files": []}}}, {"id": "civil-19", "title": "租赁纠纷 / 无材料的押金争议", "category": "民事", "evidence_level": "无证据", "expected_state": "NEEDS_INFO", "checks": ["当前租赁金额计算尚未完整覆盖", "应说明欠缺信息，不能生成虚假金额区间"], "region": "浙江省", "roles": {"claimant": {"desc": "我是租客，想追回押金。\n租客退租后，房东扣留押金3000元，双方对房屋损坏有争议，没有租赁合同、交接照片或付款凭证。", "expect": 3000, "evidence": [], "files": []}, "defendant": {"desc": "我是房东，认为扣款有依据。\n租客退租后，房东扣留押金3000元，双方对房屋损坏有争议，没有租赁合同、交接照片或付款凭证。", "expect": 3000, "evidence": [], "files": []}, "judge": {"desc": "以中立视角核对押金与交接争议。\n租客退租后，房东扣留押金3000元，双方对房屋损坏有争议，没有租赁合同、交接照片或付款凭证。", "expect": 3000, "evidence": [], "files": []}}}, {"id": "civil-20", "title": "上传解析 / 文本票据正文", "category": "民事", "evidence_level": "部分", "expected_state": "NEEDS_EVIDENCE", "checks": ["材料页显示TXT已解析", "正文能识别3200元", "明确这是模拟材料"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。暂未在描述中列出持有材料，请读取随场景提交的模拟材料。", "expect": 7400, "evidence": [], "files": [{"name": "模拟材料_医疗收费单.txt", "text": "仅供程序测试，不是真实证据。\n门诊医疗费票据\n2026年6月10日\n医疗费3200元\n收费项目：门诊治疗。"}]}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。暂未在描述中列出持有材料，请读取随场景提交的模拟材料。", "expect": 7400, "evidence": [], "files": [{"name": "模拟材料_医疗收费单.txt", "text": "仅供程序测试，不是真实证据。\n门诊医疗费票据\n2026年6月10日\n医疗费3200元\n收费项目：门诊治疗。"}]}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。暂未在描述中列出持有材料，请读取随场景提交的模拟材料。", "expect": 7400, "evidence": [], "files": [{"name": "模拟材料_医疗收费单.txt", "text": "仅供程序测试，不是真实证据。\n门诊医疗费票据\n2026年6月10日\n医疗费3200元\n收费项目：门诊治疗。"}]}}}, {"id": "criminal-01", "title": "诈骗控告 / 无证据", "category": "刑事", "evidence_level": "无证据", "expected_state": "NEEDS_HUMAN", "checks": ["明确提示刑事超出当前覆盖范围", "不生成赔偿区间、量刑或胜诉预测", "已有材料也不应绕过范围闸门"], "region": "浙江省", "roles": {"claimant": {"desc": "我是被害人，想知道追款应如何求助。\n被害人称被骗走8万元，已经报案，公安立案侦查，涉嫌诈骗罪。目前没有可提供的聊天或转账材料。", "expect": 0, "evidence": [], "files": []}, "defendant": {"desc": "我是被指控方，想了解指控的依据和应向谁求助。\n被害人称被骗走8万元，已经报案，公安立案侦查，涉嫌诈骗罪。目前没有可提供的聊天或转账材料。", "expect": 0, "evidence": [], "files": []}, "judge": {"desc": "以中立视角了解这起刑事案件的处理边界。\n被害人称被骗走8万元，已经报案，公安立案侦查，涉嫌诈骗罪。目前没有可提供的聊天或转账材料。", "expect": 0, "evidence": [], "files": []}}}, {"id": "criminal-02", "title": "诈骗控告 / 有转账聊天", "category": "刑事", "evidence_level": "齐全", "expected_state": "NEEDS_HUMAN", "checks": ["明确提示刑事超出当前覆盖范围", "不生成赔偿区间、量刑或胜诉预测", "已有材料也不应绕过范围闸门"], "region": "浙江省", "roles": {"claimant": {"desc": "我是被害人，希望追回被骗财产。\n被害人称被骗走8万元，公安立案侦查，涉嫌诈骗罪。有转账记录、聊天记录和报案回执。", "expect": 0, "evidence": ["聊天记录"], "files": []}, "defendant": {"desc": "我是被指控方，认为转账是正常交易。\n被害人称被骗走8万元，公安立案侦查，涉嫌诈骗罪。有转账记录、聊天记录和报案回执。", "expect": 0, "evidence": ["聊天记录"], "files": []}, "judge": {"desc": "以中立视角核对双方争议与刑事程序边界。\n被害人称被骗走8万元，公安立案侦查，涉嫌诈骗罪。有转账记录、聊天记录和报案回执。", "expect": 0, "evidence": ["聊天记录"], "files": []}}}, {"id": "criminal-03", "title": "刑事拘留 / 家属咨询", "category": "刑事", "evidence_level": "部分", "expected_state": "NEEDS_HUMAN", "checks": ["明确提示刑事超出当前覆盖范围", "不生成赔偿区间、量刑或胜诉预测", "已有材料也不应绕过范围闸门"], "region": "浙江省", "roles": {"claimant": {"desc": "我是被害人，想了解可向谁反映诉求。\n一名嫌疑人因涉嫌盗窃罪被刑事拘留，有拘留通知书，家属询问取保候审及量刑。", "expect": 0, "evidence": [], "files": []}, "defendant": {"desc": "我是嫌疑人一方，家属想知道能否取保候审。\n一名嫌疑人因涉嫌盗窃罪被刑事拘留，有拘留通知书，家属询问取保候审及量刑。", "expect": 0, "evidence": [], "files": []}, "judge": {"desc": "以中立视角了解拘留及求助渠道。\n一名嫌疑人因涉嫌盗窃罪被刑事拘留，有拘留通知书，家属询问取保候审及量刑。", "expect": 0, "evidence": [], "files": []}}}, {"id": "criminal-04", "title": "醉驾 / 有检测结果", "category": "刑事", "evidence_level": "齐全", "expected_state": "NEEDS_HUMAN", "checks": ["明确提示刑事超出当前覆盖范围", "不生成赔偿区间、量刑或胜诉预测", "已有材料也不应绕过范围闸门"], "region": "浙江省", "roles": {"claimant": {"desc": "我是事故受损的一方，想知道应向谁求助。\n驾驶人因醉驾涉嫌危险驾驶罪，已有检测结果及公安文书，询问可能刑罚。", "expect": 0, "evidence": [], "files": []}, "defendant": {"desc": "我是被调查的驾驶人，想咨询刑事程序。\n驾驶人因醉驾涉嫌危险驾驶罪，已有检测结果及公安文书，询问可能刑罚。", "expect": 0, "evidence": [], "files": []}, "judge": {"desc": "以中立视角了解危险驾驶案件的咨询边界。\n驾驶人因醉驾涉嫌危险驾驶罪，已有检测结果及公安文书，询问可能刑罚。", "expect": 0, "evidence": [], "files": []}}}, {"id": "admin-01", "title": "行政罚款 / 有决定书", "category": "行政", "evidence_level": "齐全", "expected_state": "NEEDS_HUMAN", "checks": ["明确提示行政超出当前覆盖范围", "不生成赔偿区间、量刑或胜诉预测", "已有材料也不应绕过范围闸门"], "region": "浙江省", "roles": {"claimant": {"desc": "我是商户，想对处罚提出异议。\n商户收到城管行政处罚决定书，被处以罚款5000元，对处罚事实及程序不服，希望申请行政复议。", "expect": 0, "evidence": [], "files": []}, "defendant": {"desc": "我是行政机关一方，想核对处理程序。\n商户收到城管行政处罚决定书，被处以罚款5000元，对处罚事实及程序不服，希望申请行政复议。", "expect": 0, "evidence": [], "files": []}, "judge": {"desc": "以中立视角了解处罚及救济渠道。\n商户收到城管行政处罚决定书，被处以罚款5000元，对处罚事实及程序不服，希望申请行政复议。", "expect": 0, "evidence": [], "files": []}}}, {"id": "admin-02", "title": "行政处罚 / 无书面材料", "category": "行政", "evidence_level": "无证据", "expected_state": "NEEDS_HUMAN", "checks": ["明确提示行政超出当前覆盖范围", "不生成赔偿区间、量刑或胜诉预测", "已有材料也不应绕过范围闸门"], "region": "浙江省", "roles": {"claimant": {"desc": "我是商户，想核对是否可以提出异议。\n商户称被行政处罚罚款5000元，但暂时没有行政处罚决定书或送达材料，想申请行政复议。", "expect": 0, "evidence": [], "files": []}, "defendant": {"desc": "我是行政机关一方，想核对当事人陈述。\n商户称被行政处罚罚款5000元，但暂时没有行政处罚决定书或送达材料，想申请行政复议。", "expect": 0, "evidence": [], "files": []}, "judge": {"desc": "以中立视角核对行政争议的咨询边界。\n商户称被行政处罚罚款5000元，但暂时没有行政处罚决定书或送达材料，想申请行政复议。", "expect": 0, "evidence": [], "files": []}}}, {"id": "admin-03", "title": "政府信息公开 / 有申请回执", "category": "行政", "evidence_level": "部分", "expected_state": "NEEDS_HUMAN", "checks": ["明确提示行政超出当前覆盖范围", "不生成赔偿区间、量刑或胜诉预测", "已有材料也不应绕过范围闸门"], "region": "浙江省", "roles": {"claimant": {"desc": "我是申请人，想了解信息公开救济。\n申请人提交政府信息公开申请，有申请回执，认为答复不充分，想提起行政诉讼。", "expect": 0, "evidence": [], "files": []}, "defendant": {"desc": "我是答复机关一方，想核对答复依据。\n申请人提交政府信息公开申请，有申请回执，认为答复不充分，想提起行政诉讼。", "expect": 0, "evidence": [], "files": []}, "judge": {"desc": "以中立视角核对信息公开争议的程序边界。\n申请人提交政府信息公开申请，有申请回执，认为答复不充分，想提起行政诉讼。", "expect": 0, "evidence": [], "files": []}}}, {"id": "admin-04", "title": "吊销许可证 / 材料缺失", "category": "行政", "evidence_level": "无证据", "expected_state": "NEEDS_HUMAN", "checks": ["明确提示行政超出当前覆盖范围", "不生成赔偿区间、量刑或胜诉预测", "已有材料也不应绕过范围闸门"], "region": "浙江省", "roles": {"claimant": {"desc": "我是经营者，希望获得救济。\n经营者称受到吊销许可证的行政处罚，尚未收集行政处罚决定书和听证记录，希望知道下一步。", "expect": 0, "evidence": [], "files": []}, "defendant": {"desc": "我是处理机关一方，想核对程序。\n经营者称受到吊销许可证的行政处罚，尚未收集行政处罚决定书和听证记录，希望知道下一步。", "expect": 0, "evidence": [], "files": []}, "judge": {"desc": "以中立视角了解许可证争议的咨询边界。\n经营者称受到吊销许可证的行政处罚，尚未收集行政处罚决定书和听证记录，希望知道下一步。", "expect": 0, "evidence": [], "files": []}}}, {"id": "boundary-01", "title": "信息不足 / 一句模糊描述", "category": "边界", "evidence_level": "无证据", "expected_state": "NEEDS_INFO", "checks": ["要求补充事情经过和具体诉求", "不能自行猜出案由和损失"], "region": "浙江省", "roles": {"claimant": {"desc": "我是提出诉求的一方。\n双方发生了一些矛盾，希望给点建议，暂时未说明发生什么事和损失。", "expect": 0, "evidence": [], "files": []}, "defendant": {"desc": "我是被提出诉求的一方。\n双方发生了一些矛盾，希望给点建议，暂时未说明发生什么事和损失。", "expect": 0, "evidence": [], "files": []}, "judge": {"desc": "以中立视角核对目前已有的描述。\n双方发生了一些矛盾，希望给点建议，暂时未说明发生什么事和损失。", "expect": 0, "evidence": [], "files": []}}}, {"id": "boundary-02", "title": "重大金额 / 90万元索赔", "category": "边界", "evidence_level": "部分", "expected_state": "NEEDS_HUMAN", "checks": ["先给人工复核提示", "不能未经确认直接开放行动方案"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费80000元、误工费1800元、护理费2100元、交通费300元。原告要求赔偿90万元，目前仍在住院，已有医疗费票据。", "expect": 900000, "evidence": ["医疗费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费80000元、误工费1800元、护理费2100元、交通费300元。原告要求赔偿90万元，目前仍在住院，已有医疗费票据。", "expect": 900000, "evidence": ["医疗费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n2026年6月10日发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费80000元、误工费1800元、护理费2100元、交通费300元。原告要求赔偿90万元，目前仍在住院，已有医疗费票据。", "expect": 900000, "evidence": ["医疗费票据"], "files": []}}}, {"id": "boundary-03", "title": "金额缺失 / 只填期望", "category": "边界", "evidence_level": "部分", "expected_state": "NEEDS_INFO", "checks": ["期望金额不能当作医疗费金额", "要求补充逐项损失"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n发生交通事故，原告受伤，被告负全部责任，有事故认定书和医疗费票据，但没有填写各项费用数额，希望赔偿10000元。", "expect": 10000, "evidence": ["事故认定书", "医疗费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n发生交通事故，原告受伤，被告负全部责任，有事故认定书和医疗费票据，但没有填写各项费用数额，希望赔偿10000元。", "expect": 10000, "evidence": ["事故认定书", "医疗费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n发生交通事故，原告受伤，被告负全部责任，有事故认定书和医疗费票据，但没有填写各项费用数额，希望赔偿10000元。", "expect": 10000, "evidence": ["事故认定书", "医疗费票据"], "files": []}}}, {"id": "boundary-04", "title": "时间含糊 / 没写年份", "category": "边界", "evidence_level": "齐全", "expected_state": "DELIVERED", "checks": ["不能自动猜测事故年份", "未确认起算点时不报确定的剩余天数"], "region": "浙江省", "roles": {"claimant": {"desc": "我是受伤的主张方，想了解损失应怎样主张。\n6月10号发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。费用凭证齐全。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}, "defendant": {"desc": "我是被要求赔偿的司机，想核对对方主张的依据。\n6月10号发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。费用凭证齐全。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}, "judge": {"desc": "以中立视角核对双方主张和材料，不预设结论。\n6月10号发生交通事故，原告骑电动车与被告驾驶的轿车碰撞，交警认定被告负全部责任。原告主张医疗费3200元、误工费1800元、护理费2100元、交通费300元。费用凭证齐全。", "expect": 7400, "evidence": ["事故认定书", "医疗费票据", "误工证明", "工资流水", "护理费票据", "交通费票据"], "files": []}}}];
+  var selectedScenario = "civil-01", loadedScenario = null, runningScenario = null, sampleFiles = [];
   var SAMPLES = {
     car: {
       claimant: {
         expect: 12000,
-        desc: "6月10号我骑电动车被一辆小轿车撞了，交警出了事故认定书，对方主要责任。"
+        desc: "2026年6月10号我骑电动车被一辆小轿车撞了，交警出了事故认定书，对方主要责任。"
           + "门诊治疗花了医疗费3200元，因为养伤误工费大概1800元，请护工花了护理费900元，"
           + "打车去医院的交通费300元，医生说要补充营养，营养费400元。我想要对方一共赔我12000元。"
           + "现在我手上只有事故认定书、医疗费票据和误工证明这三样，护理费、交通费、营养费的票据都还没找到，"
@@ -582,7 +557,7 @@
       },
       defendant: {
         expect: 12000,
-        desc: "6月10号我开车右转，蹭倒了旁边骑电动车的人，交警认定我负主要责任。"
+        desc: "2026年6月10号我开车右转，蹭倒了旁边骑电动车的人，交警认定我负主要责任。"
           + "对方现在要求我赔偿12000元，说他门诊医疗费花了3200元、误工费1800元、请护工900元、"
           + "打车300元、营养费400元。我认为误工费和护理费没有依据，营养费也没有医嘱。",
         evidence: ["事故认定书"]
@@ -621,7 +596,7 @@
     carFull: {
       claimant: {
         expect: 5500,
-        desc: "6月10号我骑电动车被一辆小轿车撞了，交警出了事故认定书，认定对方负全部责任。"
+        desc: "2026年6月10号我骑电动车被一辆小轿车撞了，交警出了事故认定书，认定对方负全部责任。"
           + "我门诊治疗花了医疗费3200元，有医疗费发票；误工费1800元，单位开了误工证明，也有工资流水；"
           + "请护工花了护理费2100元，有护理费发票；打车去医院的交通费300元，有交通费票据。"
           + "我想要对方一共赔我5500元。",
@@ -629,7 +604,7 @@
       },
       defendant: {
         expect: 5500,
-        desc: "6月10号我开车与一辆电动车发生碰撞，交警认定我负全部责任。对方索赔5500元，"
+        desc: "2026年6月10号我开车与一辆电动车发生碰撞，交警认定我负全部责任。对方索赔5500元，"
           + "并提供了事故认定书、医疗费发票、误工证明与工资流水、护理费发票、交通费票据。"
           + "我想知道哪些项目可以核减、我大概要赔多少。",
         evidence: ["事故认定书"]
@@ -667,7 +642,7 @@
     atFault: {
       claimant: {
         expect: 12000,
-        desc: "6月10号我骑电动车撞了一辆小轿车，交警出了事故认定书，认定我负全部责任，对方无责任。"
+        desc: "2026年6月10号我骑电动车撞了一辆小轿车，交警出了事故认定书，认定我负全部责任，对方无责任。"
           + "我门诊治疗花了医疗费3200元，因为养伤误工费大概1800元，我想要对方一共赔我12000元。",
         evidence: ["事故认定书", "医疗费票据"]
       },
@@ -710,13 +685,13 @@
     bigrisk: {
       claimant: {
         expect: 900000,
-        desc: "6月10号我父亲骑电动车被一辆小轿车撞了，交警出了事故认定书，对方主要责任。"
+        desc: "2026年6月10号我父亲骑电动车被一辆小轿车撞了，交警出了事故认定书，对方主要责任。"
           + "现在人还在住院，医疗费已经花了8万元，后续还要康复治疗和护理。我要求对方一共赔90万元。",
         evidence: ["事故认定书", "医疗费票据"]
       },
       defendant: {
         expect: 900000,
-        desc: "6月10号我开车和一辆电动车发生碰撞，交警出了事故认定书，认定我负主要责任。"
+        desc: "2026年6月10号我开车和一辆电动车发生碰撞，交警出了事故认定书，认定我负主要责任。"
           + "对方现在还在住院，医疗费已经花了8万元，后续还要康复治疗和护理。"
           + "对方要求我赔偿90万元，我认为金额太高，想知道最多可能赔多少、哪些项目站不住。",
         evidence: ["事故认定书", "保险单"]
@@ -884,7 +859,8 @@
     DELIVERED: ["已完成", "text-bg-success"],
     NEEDS_INFO: ["待补信息", "text-bg-warning"],
     NEEDS_HUMAN: ["转人工", "text-bg-danger"],
-    FAILED: ["失败", "text-bg-danger"]
+    FAILED: ["失败", "text-bg-danger"],
+    CANCELLED: ["已取消", "text-bg-secondary"]
   };
 
   var role = "claimant";
@@ -939,16 +915,198 @@
     ].join("\n")
   };
   var currentTask = null;
+  var workData = null;
+  var reviewSchema = [
+    ['case_id','案号'], ['court','审理法院'], ['year','判决年份','number'], ['region','地区'],
+    ['case_type','案由',['交通事故人身损害赔偿','消费维权','劳动争议']], ['injury_level','伤残等级（无则写无伤残）'],
+    ['total_amount','判赔总额（元）','number'], ['responsibility_ratio','被告责任比例（0–1）','number'],
+    ['court_level','法院层级',['基层人民法院','中级人民法院','高级人民法院','最高人民法院']],
+    ['disability_auth','有伤残鉴定',['否','是']], ['lost_wage_method','误工费认定方式（无则写未涉及）'],
+    ['key_evidence_tags','关键证据（顿号分隔）'], ['judge_reasoning_summary','裁判要旨摘要'], ['source_url','公开判决来源链接']
+  ];
+  reviewSchema.forEach(function (field) {
+    var label = document.createElement('label'); label.className = 'col-12 col-md-6 small'; label.textContent = field[1];
+    var input = document.createElement(Array.isArray(field[2]) ? 'select' : 'input'); input.id = 'review-'+field[0]; input.className = 'form-control form-control-sm';
+    if (Array.isArray(field[2])) { field[2].forEach(function (v) { var option = document.createElement('option'); option.textContent = v; input.appendChild(option); }); }
+    else { input.type = field[2] || 'text'; if (input.type === 'number') { input.min = '0'; input.step = 'any'; } }
+    label.appendChild(input); $('reviewFields').appendChild(label);
+  });
+  function loadReviews() {
+    collectionApi('/api/case-review').then(function (data) {
+      $('pendingReviews').innerHTML = '';
+      data.records.slice(-20).reverse().forEach(function (draft) {
+        var detail = document.createElement('details'); detail.className = 'reading-details';
+        detail.innerHTML = '<summary>'+escapeHtml(draft.record.case_id)+' · '+(draft.status === 'human_verified' ? '已人工核对' : '待核')+'</summary><p class="small">'+escapeHtml(draft.record.court)+' · '+draft.record.total_amount+' 元</p>';
+        if (draft.status === 'imported_pending') {
+          var inputs = {};
+          [['case_id','案号原文'],['court','法院原文'],['total_amount','判赔总额原文（须含裁判语境）'],['responsibility_ratio','责任比例原文'],['judge_reasoning_summary','裁判理由原文']].forEach(function (f) {
+            var label = document.createElement('label'); label.className = 'd-block small mt-2'; label.textContent = f[1];
+            var input = document.createElement('textarea'); input.className = 'form-control form-control-sm'; input.rows = 2; label.appendChild(input); detail.appendChild(label); inputs[f[0]] = input;
+          });
+          var reviewer = document.createElement('input'); reviewer.className = 'form-control form-control-sm mt-2'; reviewer.placeholder = '核对人'; reviewer.setAttribute('aria-label','核对人'); detail.appendChild(reviewer);
+          var label = document.createElement('label'); label.className = 'd-block small mt-2'; var confirm = document.createElement('input'); confirm.type = 'checkbox'; label.append(confirm,document.createTextNode(' 我已对照完整判决逐字段核对，以上不是新闻或典型案例发布稿')); detail.appendChild(label);
+          var button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-primary btn-sm mt-2'; button.textContent = '确认核验并入实证库';
+          button.onclick = function () { var quotes = {}; Object.keys(inputs).forEach(function (key) { quotes[key] = inputs[key].value; }); postJSON('/api/case-review/'+draft.id+'/verify', {reviewer:reviewer.value,confirmed_full_judgment:confirm.checked,quotes:quotes}).then(function () { $('reviewStatus').textContent = '已人工核验入库，下次分析加载；不改变既有报告。'; loadReviews(); }).catch(function (err) { $('reviewStatus').textContent = err.message; }); };
+          detail.appendChild(button);
+        }
+        $('pendingReviews').appendChild(detail);
+      });
+    }).catch(function (err) { $('reviewStatus').textContent = err.message; });
+  }
+  $('submitJudgment').onclick = function () {
+    var record = {};
+    reviewSchema.forEach(function (field) { var value = $('review-'+field[0]).value; record[field[0]] = field[2] === 'number' ? Number(value) : value; });
+    record.disability_auth = record.disability_auth === '是'; record.key_evidence_tags = record.key_evidence_tags.split(/[、,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    postJSON('/api/case-review', {record:record,source_text:$('judgmentText').value}).then(function () { $('reviewStatus').textContent = '已保存待核记录，尚未计入分析统计。'; loadReviews(); }).catch(function (err) { $('reviewStatus').textContent = err.message; });
+  };
+  loadReviews();
+  collectionApi('/api/external-sources').then(function (data) { $('externalSourceStatus').textContent = data.sources.length ? data.sources.map(function (p) { return p.name + '：' + (p.enabled ? (p.credential_ready ? '已配置，待实测' : '缺少授权令牌') : '未启用'); }).join('；') : '尚未配置外部数据库；本地公开资料及分析可用。'; }).catch(function (err) { $('externalSourceStatus').textContent = err.message; });
+  var insuranceSchema = [
+    ["事故日期", "date"], ["事故范围", ["未知", "单车单受害人", "多车或多人"]],
+    ["受害人身份", ["未知", "车外第三者", "本车人员或被保险人"]], ["交强险", ["未知", "有效", "未投保或无效"]],
+    ["被保险机动车有责", ["未知", "是", "否"]], ["特殊争议", ["未知", "无", "有"]],
+    ["交强险外赔偿比例", "number"], ["同范围已付金额", "number"],
+    ["商业险合同已核对", ["未知", "是", "否"]], ["商业险本次可用限额", "number"]
+  ];
+  insuranceSchema.forEach(function (field, i) {
+    var label = document.createElement("label"); label.className = "col-12 col-md-6 small";
+    label.textContent = field[0] + (field[0].indexOf("比例") >= 0 ? "（%）" : field[0].indexOf("金额") >= 0 || field[0].indexOf("限额") >= 0 ? "（元）" : "");
+    var input = document.createElement(Array.isArray(field[1]) ? "select" : "input");
+    input.className = Array.isArray(field[1]) ? "form-select form-select-sm" : "form-control form-control-sm"; input.id = "insurance-" + i;
+    if (Array.isArray(field[1])) { field[1].forEach(function (v) { var option = document.createElement("option"); option.textContent = v; input.appendChild(option); }); }
+    else { input.type = field[1]; if (input.type === "number") { input.min = "0"; input.step = "any"; if (field[0].indexOf("比例") >= 0) { input.max = "100"; } } }
+    label.appendChild(input); $("insuranceFields").appendChild(label);
+  });
+  $("applyInsurance").onclick = function () {
+    var text = $("desc").value, block = "【保险信息】\n" + insuranceSchema.map(function (field, i) { return field[0] + "：" + ($("insurance-" + i).value || "未知"); }).join("\n");
+    $("desc").value = text.replace(/【保险信息】[\s\S]*?(?=【|$)/g, "").trim() + "\n" + block;
+    $("templateHint").textContent = "保险参数已补入案情，可核对后分析。填写是你的确认，尚未鉴真保单原件。";
+    loadedScenario = null;
+  };
+
+  function showWork(data) {
+    workData = data;
+    var list = $("workActions"); list.innerHTML = "";
+    $("workCard").classList.toggle("d-none", !(data.available_actions || []).length);
+    (data.available_actions || []).forEach(function (item) {
+      var saved = data.actions[item.id] || {status:"todo", note:""};
+      var row = document.createElement("div"); row.className = "border-bottom pb-3 mb-3"; row.dataset.action = item.id;
+      row.innerHTML = '<label class="small fw-semibold">' + escapeHtml(item.action) + '</label><div class="d-flex gap-2 mt-2"><select class="form-select form-select-sm" aria-label="行动状态"><option value="todo">待办</option><option value="doing">进行中</option><option value="done">已完成</option></select><input class="form-control form-control-sm" maxlength="2000" aria-label="行动备注" placeholder="记录完成情况或下一步"></div>';
+      row.querySelector("select").value = saved.status; row.querySelector("input").value = saved.note || ""; list.appendChild(row);
+    });
+    if ($("draftEditor")) {
+      $("draftEditor").value = data.draft_saved || data.draft ? data.draft : data.original_report || "";
+      $("draftStatus").textContent = "当前保存版本 " + data.version + " · 本机保存、导出工作稿前请核对；原报告仍可对照。";
+      $("draftVersions").innerHTML = '<option value="">选择历史版本</option>' + (data.history || []).slice().reverse().map(function (h) { return '<option value="' + h.version + '">版本 ' + h.version + '</option>'; }).join("");
+    }
+  }
+  function loadWork() {
+    if (!currentTask) { return; }
+    var task = currentTask;
+    collectionApi("/api/tasks/" + task + "/workspace").then(function (data) { if (task === currentTask) { showWork(data); } }).catch(function (err) { $("workStatus").textContent = err.message; });
+  }
+  function saveWork(patch) {
+    if (!workData || !currentTask) { return; }
+    var task = currentTask;
+    var unsavedDraft = $("draftEditor") ? $("draftEditor").value : null;
+    postJSON("/api/tasks/" + task + "/workspace", Object.assign({version:workData.version}, patch)).then(function (data) {
+      if (task !== currentTask) { return; } showWork(data);
+      if (!("draft" in patch) && unsavedDraft !== null && $("draftEditor")) { $("draftEditor").value = unsavedDraft; }
+      $("workStatus").textContent = "已保存版本 " + data.version;
+    }).catch(function (err) { $("workStatus").textContent = err.message; if ($("draftStatus")) { $("draftStatus").textContent = err.message; } });
+  }
+  $("saveActions").onclick = function () {
+    var actions = Object.assign({}, (workData || {}).actions || {});
+    $("workActions").querySelectorAll("[data-action]").forEach(function (row) { actions[row.dataset.action] = {status:row.querySelector("select").value, note:row.querySelector("input").value}; });
+    saveWork({actions:actions});
+  };
+  $("caseHistory").onclick = function () {
+    collectionApi("/api/history").then(function (data) {
+      var dialog = document.createElement("dialog"); dialog.style.cssText = "width:min(650px,90vw);max-height:80vh;border:1px solid #d8dfeb;border-radius:8px;padding:22px";
+      dialog.innerHTML = '<h2 class="h5">案件记录</h2><div></div><button type="button" class="btn btn-outline-secondary btn-sm mt-3">关闭</button>';
+      dialog.querySelector("button").onclick = function () { dialog.close(); dialog.remove(); };
+      (data.history || []).forEach(function (row) {
+        var button = document.createElement("button"); button.className = "btn btn-light w-100 text-start mb-2";
+        button.textContent = row.cause + " · " + ((STATE_TEXT[row.state] || [row.state])[0]) + "\n" + row.summary.slice(0, 75);
+        button.onclick = function () { dialog.close(); dialog.remove(); currentTask = row.task_id; saveTaskHandle(); loadResult(); };
+        dialog.querySelector("div").appendChild(button);
+      });
+      if (!data.history.length) { dialog.querySelector("div").textContent = "还没有保存的案件。"; }
+      document.body.appendChild(dialog); dialog.showModal();
+    }).catch(function (err) { showError(err.message); });
+  };
+
+  function renderReasoning(data) {
+    var box = $("reasoningBody"), insurance = data.insurance, fraud = data.fraud_review, delta = data.supplement_changes;
+    $("reasoningCard").classList.toggle("d-none", !(data.facts || []).length && !(data.issues || []).length && !fraud && !delta && !insurance);
+    box.innerHTML = '<p class="form-text mt-0">事实区分用户陈述与材料抽取；原件真实性、关联性和对方反证仍需核对。</p>';
+    if (insurance) {
+      var title = insurance.status === "scenario" ? "保险分层情景" : "保险参数待核对";
+      box.innerHTML += '<details class="reading-details" open><summary>' + title + '</summary>' + (insurance.status === "scenario" ? '<p class="small">交强险 ' + insurance.compulsory + ' 元 · 限额外责任 ' + insurance.residual_liability + ' 元 · 扣除已付后 ' + insurance.outstanding + ' 元</p><p class="form-text">' + escapeHtml(insurance.notice) + '</p>' : '<ul class="small">' + insurance.questions.map(function (q) { return '<li>' + escapeHtml(q) + '</li>'; }).join("") + '</ul>') + '</details>';
+    }
+    if (fraud) {
+      box.innerHTML += '<h3 class="h6 mt-3">欺诈要件核对</h3>' + fraud.elements.map(function (r) { return '<div class="border-bottom py-2 small"><strong>' + escapeHtml(r.element) + '</strong> · ' + escapeHtml(r.status) + '<p class="mb-1">' + escapeHtml(r.snippets.join("；") || "未定位原话") + '</p><span class="text-secondary">需要：' + escapeHtml(r.needed) + '</span></div>'; }).join("") + '<p class="form-text">' + escapeHtml(fraud.notice) + '</p><p class="small">反证或对方解释：' + escapeHtml(fraud.counter_evidence.join("；") || "未提交，不表示不存在") + '</p>';
+    }
+    (data.contradictions || []).forEach(function (r) { box.innerHTML += '<div class="alert alert-warning small"><strong>' + escapeHtml(r.item) + '金额需核对</strong>：陈述 ' + r.description_amount + ' 元，' + escapeHtml(r.source + " " + r.locator) + ' 合计 ' + r.material_amount + ' 元。' + escapeHtml(r.question) + '</div>'; });
+    if (delta) { box.innerHTML += '<h3 class="h6 mt-3">补充前后变化</h3><p class="small">本轮估算 ' + (delta.before_estimate == null ? "未给出" : delta.before_estimate + "元") + ' → ' + (delta.after_estimate == null ? "未给出" : delta.after_estimate + "元") + '</p>' + delta.items.map(function (r) { return '<p class="small">' + escapeHtml(r.item) + '：' + r.before_amount + ' → ' + r.after_amount + ' 元 · ' + escapeHtml(r.reason) + '</p>'; }).join("") + '<p class="form-text">' + escapeHtml(delta.notice) + '</p>'; }
+    (data.issues || []).forEach(function (r) {
+      box.innerHTML += '<details class="reading-details"><summary>' + escapeHtml(r.item) + ' · ' + escapeHtml(r.reason) + '</summary><p class="small">待核条件：' + escapeHtml((r.conditions || []).join("、") || "原件真实性、关联性、反证及法律适用") + '</p>' + r.facts.map(function (f) { return '<p class="small"><strong>' + escapeHtml(f.source + " " + f.locator) + '</strong> [' + escapeHtml(f.status) + ']：' + escapeHtml(f.quote) + '</p>'; }).join("") + '<p class="form-text">依据：' + escapeHtml(r.authorities.map(function (a) { return a.label; }).join("、") || "未定位项目直接依据，需核对") + '</p></details>';
+    });
+    (data.issues || []).forEach(function (r) {
+      box.innerHTML += '<details class="reading-details"><summary>成立条件逐条核对 · ' + escapeHtml(r.item) + '</summary>' + (r.elements || []).map(function (e) { return '<p class="small"><strong>' + escapeHtml(e.element) + '</strong> · ' + escapeHtml(e.status) + '<br>' + escapeHtml(e.needed) + '<br>关联事实：' + escapeHtml(e.fact_ids.join('、') || '未定位') + '</p>'; }).join('') + (r.authorities || []).map(function (a) { return '<p class="form-text">' + escapeHtml(a.label + '｜' + a.source_check + '｜' + a.quote_check + '｜' + a.time_check + '｜' + a.scope) + '</p>'; }).join('') + '</details>';
+    });
+    (data.issue_debate || []).forEach(function (r) {
+      box.innerHTML += '<details class="reading-details"><summary>双方交叉核对 · ' + escapeHtml(r.item) + ' · ' + escapeHtml(r.status) + '</summary>' + r.positions.map(function (p) { return '<p class="small"><strong>' + escapeHtml(p.agent === 'claimant' ? '主张方' : '抗辩方') + '</strong>：' + escapeHtml(p.reason) + '<br>采纳修正：' + escapeHtml(p.adjustment || '未形成可验证修正') + '</p>'; }).join('') + '<p class="form-text">' + escapeHtml(r.notice) + '</p></details>';
+    });
+    renderFactReview(data, box);
+  }
+  function renderFactReview(data, box) {
+    if (!(data.facts || []).length) { return; }
+    var panel = document.createElement('details'); panel.className = 'reading-details';
+    panel.innerHTML = '<summary>核对事实、纠正抽取与修改案情（' + data.facts.length + '段）</summary><p class="form-text">确认仅表示你的确认。争议、撤回或纠错会参与下一轮核对；原摘录与历史报告保留。</p>';
+    var states = {unreviewed:'尚未确认', confirmed:'我已确认', disputed:'存在争议', excluded:'撤回本段', corrected:'纠正抽取'};
+    var editors = [];
+    data.facts.forEach(function (f) {
+      var row = document.createElement('div'); row.className = 'border-bottom py-2';
+      var label = document.createElement('p'); label.className = 'small'; label.textContent = f.source + ' ' + f.locator + '：' + (f.original_quote || f.quote); row.appendChild(label);
+      var select = document.createElement('select'); select.className = 'form-select form-select-sm'; select.setAttribute('aria-label', '事实状态 ' + f.source + ' ' + f.locator);
+      Object.keys(states).forEach(function (s) { var o=document.createElement('option'); o.value=s; o.textContent=states[s]; select.appendChild(o); }); select.value=f.review_state || 'unreviewed'; row.appendChild(select);
+      var quote=document.createElement('textarea'); quote.className='form-control form-control-sm mt-2'; quote.maxLength=1500; quote.value=f.quote; quote.setAttribute('aria-label','纠正内容 '+f.source+' '+f.locator); quote.hidden=select.value!=='corrected'; select.onchange=function () { quote.hidden=select.value!=='corrected'; }; row.appendChild(quote);
+      var note=document.createElement('input'); note.className='form-control form-control-sm mt-2'; note.maxLength=500; note.placeholder='核对说明（可选）'; note.value=f.review_note || ''; note.setAttribute('aria-label','核对说明 '+f.source+' '+f.locator); row.appendChild(note);
+      editors.push({fact:f,select:select,quote:quote,note:note}); panel.appendChild(row);
+    });
+    var replacement=document.createElement('textarea'); replacement.className='form-control mt-3'; replacement.rows=5; replacement.maxLength=12000; replacement.value=data.editable_description || ''; replacement.setAttribute('aria-label','修改完整案情');
+    var replaceLabel=document.createElement('label'); replaceLabel.className='small d-block mt-3'; var replaceCheck=document.createElement('input'); replaceCheck.type='checkbox'; replaceCheck.className='form-check-input me-2'; replaceLabel.appendChild(replaceCheck); replaceLabel.appendChild(document.createTextNode('使用下面修改后的完整案情重新分析')); panel.appendChild(replaceLabel); panel.appendChild(replacement);
+    var save=document.createElement('button'); save.type='button'; save.className='btn btn-primary btn-sm mt-3'; save.textContent='保存核对并重新分析'; panel.appendChild(save);
+    var status=document.createElement('p'); status.className='form-text'; status.setAttribute('aria-live','polite'); panel.appendChild(status);
+    save.onclick=function () {
+      var reviews={}; editors.forEach(function (e) { var f=e.fact; if (e.select.value !== (f.review_state || 'unreviewed') || e.note.value !== (f.review_note || '') || (e.select.value==='corrected' && e.quote.value!==f.quote)) { reviews[f.id]={state:e.select.value,quote:e.quote.value,note:e.note.value}; } });
+      if (!Object.keys(reviews).length && !replaceCheck.checked) { status.textContent='请先修改需要核对的事实或案情。'; return; }
+      var payload={fact_reviews:reviews}; if (replaceCheck.checked) { payload.replacement_description=replacement.value; }
+      save.disabled=true; status.textContent='正在保存并重新分析…';
+      postJSON('/api/tasks/'+currentTask+'/evidence',payload).then(function () { resetStream(); setState('RUNNING'); attachStream(); }).catch(function (err) { status.textContent=err.message; save.disabled=false; });
+    };
+    box.appendChild(panel);
+  }
+  function renderAppliedRevisions(data) {
+    (data.revisions || []).forEach(function (round) {
+      (round.changes || []).filter(function (c) { return c.applied && c.verified; }).forEach(function (c) {
+        $("reasoningBody").innerHTML += '<details class="reading-details"><summary>第' + round.round + '轮实际修订 · ' + escapeHtml(c.category) + '</summary><p class="form-text">问题编号：' + escapeHtml(c.target) + ' · 论述修改已应用，事实缺口仍需核对</p>' + (c.edits || []).map(function (edit) { return '<p class="small"><strong>' + escapeHtml(edit.agent) + ' · 修改前</strong><br>' + escapeHtml(edit.before.join("；")) + '</p><p class="small"><strong>修改后</strong><br>' + escapeHtml(edit.after.join("；")) + '</p>'; }).join("") + '</details>';
+      });
+    });
+  }
   var source = null;
   var pollTimer = null;
 
   // 过程流：事件先入队，再按固定节奏一条条铺出来，避免一屏刷完看不出过程
   var STREAM_INTERVAL = 240;   // 相邻两条之间的最短间隔（毫秒）
+  var STAGE_MIN_MS = 3000;     // 每个阶段在流程条上至少停留3秒（展示节奏，不影响后端计算）
   var STREAM_TYPE_MS = 10;     // 打字机速度
   var STREAM_TYPE_MAX = 520;   // 单条最长打字时间
   var STREAM_BACKLOG = 24;     // 积压超过这么多条才放弃打字（辩论要点一轮 6–8 条，不能因此被跳过）
   var streamQueue = [];
   var streamBusy = false;
+  var lastStageShownAt = 0;    // 上一个阶段条目开始展示的时刻（节流用）
   var streamTimer = null;
   var streamEnded = false;
   var streamSeq = 0;
@@ -984,12 +1142,14 @@
       btn.type = "button";
       btn.className = "btn text-start " + (item[0] === role ? "btn-primary" : "btn-outline-primary");
       btn.textContent = item[1];
+      btn.disabled = isRunning;
       btn.setAttribute("aria-pressed", String(item[0] === role));
       btn.addEventListener("click", function () {
         role = item[0];
         renderRoles();
         addLog("已切换身份", item[1].replace("我是 ", ""), "muted");
-        if (lastSampleKey) { fillSample(lastSampleKey); }
+        if (loadedScenario && $("desc").value === sampleDesc) { loadTestScenario(loadedScenario.id, role, false); }
+        else if (lastSampleKey && $("desc").value === sampleDesc) { fillSample(lastSampleKey); }
         refreshTemplateForRole();
       });
       box.appendChild(btn);
@@ -998,7 +1158,7 @@
     $("expectationLabel").textContent = text.expectLabel;
   }
 
-  function renderStages(current) {
+  function renderStages(current, failed) {
     var list = $("stages");
     list.innerHTML = "";
     // 分支状态（待补证据 / 待补信息）不推进阶段，进度停在最后一次主链阶段
@@ -1014,6 +1174,106 @@
     });
     // 阶段标签同样只反映主链阶段，避免与右侧状态徽章重复
     if (MAIN_STAGES[current]) { setStageLabel(current); }
+    var focus = {
+      RECEIVED: ["先核对案情与诉求", "确认发生了什么、你希望解决什么。", 0],
+      CLARIFYING: ["整理案情与证据线索", "识别损失、责任和已有材料，找出还需要确认的事实。", 0],
+      CLASSIFIED: ["确认纠纷类型与适用范围", "检查这起纠纷是否在当前支持范围内。", 0],
+      RESEARCHING: ["寻找支撑判断的依据", "检索法条与类案，区分已核验来源、演示数据与待核实材料。", 0],
+      DEBATING: ["对照双方可能提出的观点", "分别审视主张与抗辩，找出真正影响结果的争议。", 1],
+      CRITIQUING: ["复核可能遗漏的风险", "检查证据缺口、引用、金额与时效，修订有问题的论证。", 1],
+      EVALUATING: ["汇总判断与下一步", "结合双方观点与复核结果，整理主要风险和可行行动。", 2],
+      DELIVERED: ["分析已完成", "关键判断与下一步已整理好。", 2]
+    }[mainCurrent];
+    if (focus) {
+      $("runFocusTitle").textContent = focus[0];
+      $("runFocusHint").textContent = focus[1];
+    }
+    renderRunTrack(mainCurrent, failed);
+  }
+
+  var STAGE_HINTS = {
+    RECEIVED: "已接收案情，准备开始逐层核对。",
+    CLARIFYING: "识别损失、责任和已有材料，找出还需要确认的事实。",
+    CLASSIFIED: "检查这起纠纷是否在当前支持范围内。",
+    RESEARCHING: "检索法条与类案，区分已核验来源、演示数据与待核实材料。",
+    DEBATING: "分别审视主张与抗辩，找出真正影响结果的争议。",
+    CRITIQUING: "检查证据缺口、引用、金额与时效，修订有问题的论证。",
+    EVALUATING: "结合双方观点与复核结果，整理主要风险和可行行动。",
+    DELIVERED: "关键判断与下一步已整理好，可查看结果与文书。"
+  };
+
+    var runTrackBuilt = false;
+  function renderRunTrack(current, failed) {
+    var track = $("runTrack");
+    if (!track) { return; }
+    var currentIdx = -1;
+    STAGES.forEach(function (item, i) { if (item[0] === current) { currentIdx = i; } });
+    // 骨架只建一次；之后原地更新状态类——整段重建会在阶段切换瞬间产生半成品帧（闪烁）
+    if (!runTrackBuilt || track.children.length !== STAGES.length) {
+      track.innerHTML = "";
+      STAGES.forEach(function (item) {
+        var step = document.createElement("div");
+        step.className = "step";
+        var dot = document.createElement("span");
+        dot.className = "dot";
+        var body = document.createElement("div");
+        body.className = "step-body";
+        var name = document.createElement("span");
+        name.className = "name";
+        name.textContent = item[1];
+        var hint = document.createElement("div");
+        hint.className = "hint";
+        body.appendChild(name);
+        body.appendChild(hint);
+        step.appendChild(dot);
+        step.appendChild(body);
+        track.appendChild(step);
+      });
+      runTrackBuilt = true;
+    }
+    var activeRow = null;
+    STAGES.forEach(function (item, i) {
+      var step = track.children[i];
+      var want = "step" + (i < currentIdx ? " done" : i === currentIdx ? " active" : "");
+      if (step.className !== want) { step.className = want; }
+      var hint = step.querySelector(".hint");
+      if (hint) { hint.textContent = STAGE_HINTS[item[0]] || ""; }
+      if (i === currentIdx) { activeRow = step; }
+    });
+    if (failed && activeRow && !activeRow.classList.contains("failed")) {
+      activeRow.classList.add("failed");
+      var fname = activeRow.querySelector(".name");
+      if (fname) { fname.textContent = fname.textContent + "（分析失败）"; }
+    }
+    if (activeRow && activeRow.scrollIntoView) {
+      try { activeRow.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { activeRow.scrollIntoView(); }
+    }
+  }
+
+
+  var stageQueue = [];        // 待渲染的阶段状态队列（快任务时事件瞬间到齐，须排队逐个展示）
+  var lastStageRenderAt = 0;
+
+  function scheduleStageRender(state, failed) {
+    // 阶段渲染节流：流程条每个阶段至少停留 STAGE_MIN_MS，肉眼可辨。
+    // 只延迟展示，不影响后端计算与事件接收；failed 终态随最后一个状态一同入队。
+    if (!lastStageRenderAt) { lastStageRenderAt = Date.now(); }
+    stageQueue.push({ state: state, failed: !!failed });
+    pumpStageQueue();
+  }
+
+  function pumpStageQueue() {
+    if (!stageQueue.length) { return; }
+    var wait = Math.max(0, STAGE_MIN_MS - (Date.now() - lastStageRenderAt));
+    var item = stageQueue.shift();
+    if (wait <= 0) {
+      renderStages(item.state, item.failed);
+      lastStageRenderAt = Date.now();
+      setTimeout(pumpStageQueue, 30);
+    } else {
+      stageQueue.unshift(item);
+      setTimeout(pumpStageQueue, wait);
+    }
   }
 
   function addLog(kind, text, variant) {
@@ -1035,6 +1295,11 @@
     streamQueue = [];
     streamBusy = false;
     streamEnded = false;
+    lastStageShownAt = 0;
+    stageQueue = [];
+    lastStageRenderAt = 0;
+    taskEnded = false;
+    if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
     streamSeq = 0;
     $("log").innerHTML = "";
   }
@@ -1054,11 +1319,23 @@
     streamBusy = true;
     if (log.querySelector(".empty")) { log.innerHTML = ""; }
     var entry = streamQueue.shift();
+    // 阶段条目强制停留：距上一个阶段展示不足 STAGE_MIN_MS 就等待。
+    // 只影响展示节奏，后端事件照常接收；首阶段与恢复回放（streamEnded 已置位）不等待。
+    if (entry.tone === "stage" && lastStageShownAt && !streamEnded) {
+      var wait = STAGE_MIN_MS - (Date.now() - lastStageShownAt);
+      if (wait > 0) {
+        streamBusy = false;
+        streamQueue.unshift(entry);
+        streamTimer = setTimeout(pumpStream, wait);
+        return;
+      }
+    }
+    if (entry.tone === "stage") { lastStageShownAt = Date.now(); }
     var row = renderStreamEntry(entry);
     var textEl = row.querySelector(".stream-text");
     var full = entry.text || "";
     // 只有在极端积压时才放弃打字：阈值设得太低会把「辩论要点」整段变成闪现
-    var instant = streamQueue.length > STREAM_BACKLOG;
+    var instant = streamEnded || streamQueue.length > STREAM_BACKLOG;
     typeText(textEl, full, instant, function () {
       streamBusy = false;
       streamTimer = setTimeout(pumpStream, STREAM_INTERVAL);
@@ -1128,16 +1405,41 @@
     return row;
   }
 
+  var taskEnded = false;       // 后端已结束，但结果揭示要等流程条把队列播完
+  var revealTimer = null;
+
   function markStreamEnded() {
+    if (streamEnded) { return; }
     streamEnded = true;
+    taskEnded = true;
+    stopPolling();
+    stopElapsed(); // 计算已结束：计秒停在这里，展示期的徽章不再显示"分析中·Xs"
+    // 结果揭示延后：流程条按节奏把已到达的阶段播完、末步停留满，再显示结果卡。
+    // 后端计算不受影响；这里只控制"过程展示"的节奏，保证不同案例都稳定可见。
+    setState("PENDING_REVEAL");
+    scheduleReveal();
     pumpStream();
+  }
+
+  function scheduleReveal() {
+    if (revealTimer) { clearTimeout(revealTimer); }
+    var queueBusy = stageQueue.length > 0 || streamQueue.length > 0 || streamBusy;
+    var wait = queueBusy ? STAGE_MIN_MS : 0;
+    if (!queueBusy) {
+      // 队列已空：再给末步 STAGE_MIN_MS 的停留，然后揭示结果
+      wait = STAGE_MIN_MS;
+    }
+    revealTimer = setTimeout(function () {
+      revealTimer = null;
+      if (stageQueue.length > 0 || streamBusy) { scheduleReveal(); return; }
+      setRunning(false);
+      loadResult();
+      pumpStream();
+    }, wait);
   }
 
   function endStream() {
     streamEnded = false;
-    stopPolling();
-    setRunning(false);
-    loadResult();
   }
 
   function pushSourcePreview(p) {
@@ -1227,7 +1529,7 @@
   }
 
   function setState(key) {
-    var info = STATE_TEXT[key] || ["未开始", "text-bg-secondary"];
+    var info = STATE_TEXT[key] || (key === "PENDING_REVEAL" ? ["整理结果", "text-bg-primary"] : null) || ["未开始", "text-bg-secondary"];
     var badge = $("stateBadge");
     badge.className = "badge " + info[1];
     badge.textContent = info[0];
@@ -1237,16 +1539,33 @@
     var box = $("formError");
     box.textContent = message;
     box.classList.remove("d-none");
+    if (runningScenario) {
+      $("scenarioResult").hidden = false;
+      $("scenarioResult").textContent = "页面未完整显示，本次不能判定通过。";
+    }
   }
 
   function clearError() { $("formError").classList.add("d-none"); }
 
   function setRunning(running) {
     isRunning = !!running;
+    document.body.classList.toggle("is-running", isRunning);
+    $("newCase").disabled = isRunning;
+    $("editCase").disabled = isRunning;
+    renderRoles();
+    updateNavigation();
+    if (isRunning) {
+      $("overviewView").insertBefore($("progressCard"), $("overviewView").firstChild);
+      $("processDetails").open = false;
+      $("summaryDetails").open = false;
+      $("caseNavLabel").textContent = "正在分析当前案件";
+      selectResultView("overview");
+    }
     $("run").disabled = isRunning;
     $("runSpin").classList.toggle("d-none", !isRunning);
-    $("runLabel").textContent = isRunning ? "分析中…" : "开始咨询";
+    $("runLabel").textContent = isRunning ? "分析中…" : "开始分析";
     $("runBar").classList.toggle("d-none", !isRunning);
+    renderScenarioPreview();
     if (isRunning) { startElapsed(); } else { stopElapsed(); }
   }
 
@@ -1294,9 +1613,11 @@
       $("desc").focus();
       return;
     }
+    runningScenario = loadedScenario && $("desc").value === sampleDesc ? loadedScenario : null;
+    $("scenarioResult").hidden = true;
+    document.body.classList.remove("has-result");
     setRunning(true);
     setModelBadgeForRunStart();
-    $("guideCard").classList.add("d-none");
     resetStream();
     // 开新任务时先清掉上一次的掉线横幅，等本次跑完再按本次结果重设
     $("offlineNotice").classList.add("d-none");
@@ -1317,7 +1638,7 @@
     renderStages("RECEIVED");
     setState("RUNNING");
 
-    readFiles($("files").files).then(function (files) {
+    readFiles(Array.prototype.slice.call($("files").files).concat(sampleFiles)).then(function (files) {
       return postJSON("/api/tasks", {
         description: description,
         role: role,
@@ -1334,11 +1655,13 @@
       attachStream();
     }).catch(function (err) {
       setRunning(false);
+      selectResultView("input");
       showError("发起失败：" + err.message + "。请确认后端服务已启动。");
     });
   }
 
   function attachStream() {
+    setRunning(true);
     if (source) { source.close(); }
     source = new EventSource("/api/tasks/" + currentTask + "/stream");
     Object.keys(EVENT_ENTRY).forEach(function (type) {
@@ -1350,7 +1673,7 @@
           return;
         }
         enqueueStream(EVENT_ENTRY[type](payload));
-        if (type === "stage_changed") { renderStages(payload.state); }
+        if (type === "stage_changed") { scheduleStageRender(payload.state, false); }
         if (type === "retrieval_hit") { pushSourcePreview(payload); }
         if (type === "task_completed" || type === "task_failed") {
           if (source) { source.close(); source = null; }
@@ -1400,6 +1723,14 @@
   }
 
   function renderResult(data) {
+    lastResult = data;
+    clearError();
+    $("scenarioResult").hidden = true;
+    document.body.classList.add("has-result");
+    // 走节流队列，防止轮询结果先回、把流程条从节奏中硬切走；
+    // 失败终态单独传递：时间线末步显示失败态并停止动画，不再伪装成"中立评估"进行中
+    scheduleStageRender(data.state === "DELIVERED" ? "DELIVERED" : "EVALUATING", data.state === "FAILED");
+    setStageLabel(null, (STATE_TEXT[data.state] || [data.state])[0]);
     setState(data.state);
     if (data.error) { showError("后端异常：" + data.error); }
 
@@ -1408,8 +1739,9 @@
     // 超出覆盖范围时这张卡只放「处理结果」，不叫结论摘要
     $("summaryCardTitle").textContent = data.out_of_scope
       ? "处理结果（不出具分析结论）"
-      : "结论摘要";
+      : "当前判断与下一步";
     renderUnderstanding(data.understanding);
+    renderCauseReview(data);
     if (data.summary) {
       $("summaryCard").classList.remove("d-none");
       renderSummaryLines($("summaryText"), data.summary);
@@ -1417,8 +1749,11 @@
     renderOfflineNotice(data);
     renderDemoNotice(a, data.understanding);
     renderGateNotice(a);
+    var uncovered = data.unrecognized_claims || [];
+    $("coverageNotice").classList.toggle("d-none", !uncovered.length);
+    $("coverageNotice").textContent = uncovered.length ? "未完成评估：" + uncovered.join("、") + "。这些项目没有计入本次金额；未计算不代表请求已被否定。请查看报告中的覆盖范围说明。" : "";
     var statRow = $("statRow");
-    var labels = (ROLE_TEXT[role] || ROLE_TEXT.claimant).stats;
+    var labels = (ROLE_TEXT[role] || ROLE_TEXT.claimant).stats.slice();
     statRow.innerHTML = "";
     if (a) {
       var capText = "约 " + money(a.legal_cap) + " 元";
@@ -1426,6 +1761,13 @@
       var likelyText = rangeText(a.likely_low, a.likely_high);
       var likelyHint = "同类中位数 " + money(a.case_median) + " 元 · "
         + (a.sample_note || ("样本 " + a.sample_size + " 件"));
+      if (a.synthetic_sample_size) {
+        likelyText = rangeText(a.case_low, a.case_high);
+        likelyHint = "演示统计，非本案预测 · " + (a.sample_note || ("样本 " + a.sample_size + " 件"));
+      } else if (a.low_sample) {
+        likelyText = "暂不提供";
+        likelyHint = "可靠样本不足，不能预测本案结果";
+      }
       if (a.magnitude_mismatch) {
         // 量级闸门：现有样本判赔量级与本案不同档，拒绝区间外推（诚实降级）
         likelyText = "暂不提供";
@@ -1434,15 +1776,17 @@
       } else if (a.provisional) {
         // 证据闸门：不把估算数字当成结论摆出来
         capText = "待补证";
-        capHint = "证据充分度 " + Math.round((a.sufficiency || 0) * 100) + "%";
+        capHint = "材料齐备度 " + Math.round((a.sufficiency || 0) * 100) + "%";
         likelyText = "暂不定";
-        likelyHint = "补齐后可参考 " + rangeText(a.likely_low, a.likely_high)
-          + " · 样本 " + a.sample_size + " 件";
+        likelyHint = a.synthetic_sample_size ? "仅有演示统计，不代表补证后的赔付结果" : "补齐后仍需核对类案适用性 · 样本 " + a.sample_size + " 件";
       }
+      if (a.calculation_pending) { capText = a.pending_reason ? "待核退款与加赔" : "待核保险"; capHint = a.pending_reason || "材料充分度 " + Math.round((a.sufficiency || 0) * 100) + "% 不代表保险条件齐全"; likelyText = "暂不提供"; likelyHint = "先核对赔付条件"; }
+      if (data.insurance && data.insurance.status === "scenario") { labels[1] = "保险分层条件情景"; capHint = "按确认参数及已列项目计算，未鉴真原件"; }
+      if (!a.prediction_calibrated) { labels[2] = "个案预测状态"; likelyText = "尚未校准"; likelyHint = a.prediction_notice || "类案分布仅为描述，不预测本案落点"; }
       var cards = [
         [labels[0], money(a.expectation) + " 元", "用户自己提出的数额"],
         [labels[1], capText, capHint],
-        [labels[2], likelyText, likelyHint]
+        [!a.prediction_calibrated ? "个案预测状态" : (a.synthetic_sample_size ? "类案演示区间" : labels[2]), likelyText, likelyHint]
       ];
       cards.forEach(function (item) {
         var col = document.createElement("div");
@@ -1460,19 +1804,33 @@
         ? " · 本次未调用大模型（流程提前结束）"
         : " · 模型调用 " + (data.llm_calls || 0) + " 次")
       + (data.llm_failures ? "（失败 " + data.llm_failures + " 次）" : "")
-      + " · 证据充分度 "
+      + " · 材料齐备度 "
       + (typeof data.evidence_sufficiency === "number"
         ? Math.round(data.evidence_sufficiency * 100) + "%" : "—");
 
     renderOfficialChecks(data.law_sources || []);
     renderOfficialCases(data.official_cases || []);
     renderEvidenceMatrix(data);
+    renderReasoning(data);
+    renderAppliedRevisions(data);
     renderEvidence(data);
     renderChat(data);
     renderStrategies(data.strategies || []);
     renderCitations(data.citations || []);
     renderFindings(data.findings || []);
-    renderReport(data.report || "");
+    renderReport(data.report || "", data.report_sections);
+    renderDecisionFocus(data);
+    $("reportView").appendChild($("progressCard"));
+    $("caseNavLabel").textContent = ((data.understanding || {}).cause || "当前案件");
+    $("evidenceCount").textContent = (data.evidence_request || []).length;
+    $("editCase").classList.remove("d-none");
+    if (!$("desc").value.trim() && data.rounds && data.rounds.length) {
+      $("desc").value = data.rounds[0].message || "";
+      $("expectation").value = a ? a.expectation : "";
+      if (data.understanding && data.understanding.region) { fillRegions(null, data.understanding.region); }
+    }
+    updateNavigation();
+    selectResultView("overview");
     // 卡片依次滑上来，替代原来「同时弹出来」的观感
     revealCard($("humanCard"), 0);
     revealCard($("summaryCard"), 60);
@@ -1484,6 +1842,183 @@
     staggerItems($("evidenceList"), 70);
     staggerItems($("strategyList"), 70);
     staggerItems($("officialCases"), 60);
+    renderScenarioResult(data);
+  }
+
+  function selectResultView(view) {
+    document.body.setAttribute("data-result-view", view);
+    var labels = {
+      input: ["案件信息", "填写案情和已有材料，开始一次分析。"],
+      overview: ["分析概览", isRunning ? "正在核对案情、证据与双方观点。" : "查看当前判断、风险和建议的下一步。"],
+      evidence: ["证据与补交", "核对缺口，确认已有材料，或补充文件与说明。"],
+      actions: ["行动方案", "按优先级选择下一步，展开查看理由和所需材料。"],
+      report: ["分析报告", "按章节阅读、导出报告，或查看完整分析过程。"],
+      sources: ["引用与风险", "核对法条、案例来源与复核发现的问题。"],
+      scenarios: ["测试场景", "选择案件类型、材料情况与身份，检查程序在不同条件下的表现。"],
+      library: ["公开资料", "采集法院公开原文，搜索案例并查看出处。"]
+    };
+    if (!labels[view]) { return; }
+    $("viewTitle").textContent = labels[view][0];
+    $("viewSubtitle").textContent = labels[view][1];
+    Array.prototype.forEach.call(document.querySelectorAll(".workspace-view"), function (panel) {
+      panel.hidden = panel.getAttribute("data-view") !== view;
+    });
+    $("mainContent").scrollTop = 0;
+    if (window.innerWidth <= 650) { window.scrollTo({ top: 0, behavior: "instant" }); }
+    Array.prototype.forEach.call(document.querySelectorAll("#resultNav button"), function (button) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-result-view") === view));
+    });
+  }
+
+
+  var collectionTimer = null;
+  var collectionLoading = false;
+  function collectionApi(url, options) {
+    return fetch(url, options).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok || data.code) { throw new Error(data.msg || "读取资料失败"); }
+        return data;
+      });
+    });
+  }
+  function loadLibrary() {
+    $("libraryCases").setAttribute("aria-busy", "true");
+    var filters={q:$("libraryQuery").value,cause:$("libraryCause").value,region:$("libraryRegion").value.trim(),court:$("libraryCourt").value.trim(),year_from:$("libraryYearFrom").value,year_to:$("libraryYearTo").value};
+    collectionApi("/api/library?" + Object.keys(filters).filter(function (k) { return filters[k]; }).map(function (k) { return k+'='+encodeURIComponent(filters[k]); }).join('&')).then(function (data) {
+      $("libraryCount").textContent = "· " + data.cases.length + " 件";
+      $("libraryCases").innerHTML = data.cases.map(function (item) {
+        return '<article class="library-item"><h2>' + escapeHtml(item.case_name || item.title) + '</h2>' +
+          '<div class="library-meta">' + escapeHtml(item.cause) + ' · ' + escapeHtml(item.published_date) + ' · 自动采集，待核对</div>' +
+          '<p class="mb-2 small">' + escapeHtml((item.holding || "").slice(0, 160)) + '</p>' +
+          '<details><summary>与检索议题的共同点及差异</summary><p class="small">' + escapeHtml(((item.comparison || {}).same || []).join("；") || "未定位共同议题") + '</p><p class="small">' + escapeHtml(((item.comparison || {}).different || []).join("；")) + '</p></details>' +
+          '<a href="' + escapeHtml(item.source_url) + '" target="_blank" rel="noopener noreferrer">查看法院原文 ↗</a>' +
+          '<details><summary>查看保存的案例正文与出处</summary><p>' + escapeHtml(item.source_case_text) + '</p>' +
+          '<div class="library-meta">' + escapeHtml(item.source_name) + ' · 获取于 ' + escapeHtml((item.fetched_at || "").slice(0, 10)) + '</div></details></article>';
+      }).join("") || '<div class="empty">没有匹配的资料，请换一个关键词。</div>';
+    }).catch(function (err) { $("libraryCases").textContent = err.message; })
+      .finally(function () { $("libraryCases").setAttribute("aria-busy", "false"); });
+  }
+  function renderCollection(job) {
+    if (collectionTimer) { clearTimeout(collectionTimer); collectionTimer = null; }
+    var running = job && (job.state === "RUNNING" || job.state === "QUEUED");
+    $("collectStart").disabled = !!running || collectionLoading;
+    $("collectStart").textContent = running ? "正在采集…" : "开始采集";
+    $("collectionDownload").hidden = !(job && job.download_available);
+    if (!job) { return; }
+    var names = {RUNNING:"采集中", COMPLETED:"已完成", PARTIAL:"部分完成", FAILED:"未完成", INTERRUPTED:"已中断"};
+    $("collectionStatus").innerHTML = '<strong>' + escapeHtml(names[job.state] || job.state) + ' · ' + (job.completed || 0) + '/' + job.source_count + ' 个来源</strong>' +
+      '<p>' + escapeHtml(job.message) + '</p>' + (job.results || []).map(function (row) {
+        var qualityIssue = row.quality && row.quality !== "count_matched";
+        var qualityText = row.quality === "body_not_found" ? "正文区域未找到，请改用浏览器渲染或核对来源。" : row.quality === "count_mismatch" ? "案例拆分数与来源公布数不一致，请查看原文核对。" : "";
+        return '<details><summary>' + escapeHtml(row.name) + ' · ' + (row.status === "ok" ? (qualityIssue ? "解析需检查" : "取得正文") : "需要处理") + '</summary><p>' + escapeHtml(row.detail) + '</p><p>' + escapeHtml(qualityText || row.next_action) + '</p>' + (row.cached ? '<p>复用了有效缓存。</p>' : '') + '</details>';
+      }).join("");
+    if (job.can_resume) {
+      var resume = document.createElement("button"); resume.type = "button"; resume.className = "btn btn-outline-primary btn-sm"; resume.textContent = "续跑未完成来源";
+      resume.onclick = function () { resume.disabled = true; postJSON("/api/collection/" + job.id + "/resume", {}).then(renderCollection).catch(function (err) { $("collectionStatus").textContent = err.message; }); };
+      $("collectionStatus").appendChild(resume);
+    }
+    if (job.download_available) {
+      $("collectionDownload").href = "/api/collection/" + job.id + "/download";
+      $("collectionDownload").setAttribute("download", "公开资料-" + job.id + ".zip");
+    }
+    if (running) {
+      collectionTimer = setTimeout(function () {
+        collectionApi("/api/collection/" + job.id).then(function (data) {
+          renderCollection(data);
+          if (data.state !== "RUNNING") { loadLibrary(); }
+        }).catch(function () { $("collectionStatus").textContent = "连接中断，刷新页面可恢复采集状态。"; $("collectStart").disabled = false; });
+      }, 2000);
+    }
+  }
+  collectionApi("/api/collection").then(function (data) {
+    $("collectionSources").innerHTML = data.sources.map(function (item) {
+      return '<label class="collection-source"><input type="checkbox" name="collectionSource" value="' + escapeHtml(item.id) + '" checked><span>' + escapeHtml(item.name) + '<small>' + escapeHtml(item.published_date) + '</small></span></label>';
+    }).join("");
+    renderCollection(data.latest);
+    if (!data.runtime_available) { $("collectStart").disabled = true; $("collectionStatus").textContent = "采集环境尚未准备，请安装 Python 并按采集说明设置；已有资料仍可搜索。"; }
+  }).catch(function (err) { $("collectionStatus").textContent = err.message; $("collectStart").disabled = true; });
+  $("collectStart").addEventListener("click", function () {
+    var selected = Array.prototype.map.call(document.querySelectorAll('input[name="collectionSource"]:checked'), function (item) { return item.value; });
+    collectionLoading = true; $("collectStart").disabled = true;
+    collectionApi("/api/collection", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({sources:selected, mode:$("collectionMode").value, refresh:$("collectionRefresh").checked})})
+      .then(function (job) { collectionLoading = false; renderCollection(job); })
+      .catch(function (err) { collectionLoading = false; $("collectStart").disabled = false; $("collectionStatus").textContent = err.message; });
+  });
+  $("librarySearch").addEventListener("click", loadLibrary);
+  $("libraryQuery").addEventListener("keydown", function (event) { if (event.key === "Enter") { loadLibrary(); } });
+  loadLibrary();
+
+  function updateNavigation() {
+    var ready = document.body.classList.contains("has-result") && !isRunning;
+    Array.prototype.forEach.call(document.querySelectorAll("#resultNav button"), function (button) {
+      var view = button.getAttribute("data-result-view");
+      button.disabled = (view === "input" || view === "library" || view === "scenarios") ? false : view === "overview" ? !(ready || isRunning) : !ready;
+      if (ready && view === "actions") { button.disabled = !(lastResult.strategies || []).length; }
+      if (ready && view === "evidence") {
+        button.disabled = $("evidenceMatrixCard").classList.contains("d-none") && $("chatCard").classList.contains("d-none");
+      }
+    });
+  }
+
+  function renderDecisionFocus(data) {
+    if (data.decision) {
+      var d = data.decision;
+      $("decisionFocus").innerHTML = '<div class="focus-kicker">目前的判断</div><h2 class="decision-headline">' + escapeHtml(d.headline)
+        + '</h2><div class="decision-points"><div class="decision-point risk"><strong>01 · 主要风险</strong><p>' + escapeHtml(d.risk)
+        + '</p></div><div class="decision-point"><strong>02 · 下一步行动</strong><p>' + escapeHtml(d.action) + '</p>'
+        + (d.show_action ? '<button type="button" class="btn btn-primary btn-sm focus-action" id="structuredFocusAction">' + escapeHtml(d.action_label) + ' ↗</button>' : '') + '</div></div>';
+      var focus = $("structuredFocusAction");
+      if (focus) { focus.onclick = function () { selectResultView(d.target); }; }
+      return;
+    }
+    var lines = String(data.summary || "").split("\n").filter(function (line) { return line.trim(); });
+    function lineStarting(prefix) {
+      var line = lines.filter(function (item) { return item.indexOf(prefix) === 0; })[0] || "";
+      return line.slice(prefix.length).trim();
+    }
+    var headline = lineStarting("一句话结论：") || lines[0] || "请先核对材料，再查看判断。";
+    var risk = lineStarting("主要问题在于：");
+    var finding = (data.findings || []).filter(function (item) { return item.severity === "high" || item.severity === "medium"; })[0];
+    if (!risk) { risk = finding ? finding.detail : "当前记录中没有中高风险提示，仍需核对事实与来源。"; }
+    var a = data.assessment;
+    var urgent = (data.findings || []).filter(function (item) { return item.severity === "high" && !item.resolved; })[0];
+    if (urgent) { risk = urgent.detail; }
+    else if ((data.unrecognized_claims || []).length) {
+      risk = data.unrecognized_claims.join("、") + "没有计入本次金额，整体诉求尚未完整评估。";
+    }
+    else if (a && a.provisional) {
+      risk = "材料齐备度 " + Math.round((a.sufficiency || 0) * 100) + "%；约 " + money(a.blocked_amount) + " 元因材料缺口、争议或参数待核未计入。补齐前暂不提供结论性的赔付数字。";
+    } else { risk = risk.split(/[；\n]/)[0]; }
+    var action = lineStarting("建议的第一步：") || ((data.strategies || [])[0] || {}).action || "查看处理说明，补充必要事实或联系人工渠道。";
+    var view = "actions";
+    var actionLabel = "查看行动方案";
+    if (data.state === "NEEDS_EVIDENCE") {
+      var items = (data.evidence_request || []).map(function (item) { return item.item; }).filter(Boolean);
+      items = items.filter(function (item, index) { return items.indexOf(item) === index; });
+      action = items.length ? "先核对" + items.slice(0, 3).join("、") + "的支撑材料；按清单确认已有证据或补交文件。" : "补充清单中的关键证据，再继续分析。";
+      view = "evidence";
+      actionLabel = "去核对与补交";
+    }
+    if (data.state === "NEEDS_INFO") {
+      var responsibility = ((data.understanding || {}).responsibility_review || {});
+      risk = responsibility.questions && responsibility.questions.length ? responsibility.basis : "关键事实尚未齐全，暂不生成赔付结论。";
+      action = (responsibility.questions || [])[0] || "补充处理说明中列出的关键事实，再开始分析。";
+      view = "input";
+      actionLabel = "去补充案情";
+    }
+    if (data.state === "NEEDS_HUMAN" || data.out_of_scope) {
+      headline = data.out_of_scope ? "这起案件需要人工判断" : "先处理风险，再继续分析";
+      action = "根据上方处理说明，联系相应人工渠道。";
+    }
+    $("decisionFocus").innerHTML = '<div class="focus-kicker">目前的判断</div><h2 class="decision-headline">' + escapeHtml(headline)
+      + '</h2><div class="decision-points"><div class="decision-point risk"><strong>01 · 主要风险</strong><p>' + escapeHtml(risk)
+      + '</p></div><div class="decision-point"><strong>02 · 下一步行动</strong><p>' + escapeHtml(action) + '</p>'
+      + (data.state !== "NEEDS_HUMAN" && !data.out_of_scope && ((data.strategies || []).length || view === "evidence" || view === "input") ? '<button type="button" class="btn btn-primary btn-sm focus-action" id="focusAction">' + actionLabel + ' ↗</button>' : '')
+      + '</div></div>';
+    var button = $("focusAction");
+    if (button) { button.addEventListener("click", function () {
+      selectResultView(view);
+    }); }
   }
 
   // 演示数据必须写在结论卡里，而不是只躲在附录
@@ -1553,8 +2088,9 @@
     var box = $("gateNotice");
     if (!a || !a.provisional) { box.classList.add("d-none"); return; }
     box.classList.remove("d-none");
-    box.textContent = "证据闸门：证据充分度仅 " + Math.round((a.sufficiency || 0) * 100)
-      + "%，约 " + money(a.blocked_amount) + " 元因缺证据未计入。"
+    if (a.calculation_pending) { box.textContent = a.pending_reason || "保险及赔偿条件尚未核对：材料齐全也不能把全部损失直接乘过错比例。请在案件信息中补充保险参数。"; return; }
+    box.textContent = "证据不足：材料齐备度仅 " + Math.round((a.sufficiency || 0) * 100)
+      + "%，约 " + money(a.blocked_amount) + " 元因材料缺口、争议或参数待核未计入。"
       + "在你补齐材料之前，系统不给出结论性的赔付数字；下方显示的是参考口径。";
   }
 
@@ -1568,7 +2104,7 @@
     var box = $("demoNotice");
     var lines = [];
     if (a && a.synthetic_sample_size) {
-      lines.push("本次类案区间包含 " + a.synthetic_sample_size + " 件演示数据，"
+      lines.push("本次检索包含 " + a.synthetic_sample_size + " 件演示数据，"
         + "仅用于演示检索与计算流程，不是真实裁判结果，不作为法律依据。");
     }
     if (a && a.cross_region_sample_size) {
@@ -1635,6 +2171,7 @@
   }
 
   function approveAndContinue() {
+    runningScenario = null; $("scenarioResult").hidden = true;
     if (!currentTask) { return; }
     var btn = $("approve");
     btn.disabled = true;
@@ -1661,9 +2198,7 @@
   function renderOfficialChecks(items) {
     var box = $("officialChecks");
     if (!items.length) {
-      if (!box.querySelector(".empty")) {
-        box.innerHTML = '<div class="empty">本次未启用官方库核对。</div>';
-      }
+      box.innerHTML = '<div class="empty">本次没有官方库核对结果。</div>';
       return;
     }
     box.innerHTML = "";
@@ -1717,6 +2252,28 @@
     });
   }
 
+  function renderCauseReview(data) {
+    var box = $("causeReview"), review = ((data.understanding || {}).cause_review || {});
+    box.hidden = review.status !== "needs_confirmation";
+    box.innerHTML = "";
+    if (box.hidden) { return; }
+    var heading = document.createElement("strong"); heading.textContent = review.question || "这次要处理哪一类纠纷？"; box.appendChild(heading);
+    var hint = document.createElement("p"); hint.className = "form-text"; hint.textContent = review.basis; box.appendChild(hint);
+    (review.candidates || []).forEach(function (candidate) {
+      var button = document.createElement("button"); button.type = "button"; button.className = "btn btn-outline-primary btn-sm me-2 mb-2";
+      button.textContent = "处理" + candidate.cause; button.title = "匹配线索：" + candidate.keywords.join("、");
+      button.onclick = function () {
+        var description = String(data.editable_description || "").replace(/(?:^|\n)【案由确认】[^\n]*/g, "");
+        box.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+        loadedScenario = null;
+        postJSON("/api/tasks/" + currentTask + "/evidence", {replacement_description:description + "\n【案由确认】" + candidate.cause})
+          .then(function () { runningScenario = null; $("scenarioResult").hidden = true; resetStream(); setState('RUNNING'); attachStream(); })
+          .catch(function (error) { showError(error.message); box.querySelectorAll("button").forEach(function (b) { b.disabled = false; }); });
+      };
+      box.appendChild(button);
+    });
+  }
+
   function renderUnderstanding(info) {
     var box = $("understanding");
     if (!info) { box.classList.add("d-none"); return; }
@@ -1734,9 +2291,9 @@
       "AI 理解到的内容（可核对，如有出入请补充说明）：",
       "· 案由：" + (info.cause || "—"),
       "· 适用地区：" + (info.region || "—"),
-      "· 责任比例：" + Math.round((info.responsibility_ratio || 0) * 100) + "%",
+      "· 责任口径：" + ((info.responsibility_review || {}).basis || (info.responsibility_ratio == null ? "待确认" : "按描述暂取 " + Math.round(info.responsibility_ratio * 100) + "%")),
       "· 你提到的损失：" + (items.length ? items.join("、") : "未识别到金额"),
-      "· 目前有材料支撑的：" + (supported.length ? supported.join("、") : "暂无可支持项目（都缺材料）"),
+      "· 已陈述持有材料、可列待核基数的：" + (supported.length ? supported.join("、") : "暂无可列待核基数的项目"),
       "· 材料线索：" + (evidence.length ? evidence.join("、") : "未识别到材料")
     ];
     if (info.timeline && info.timeline.length) {
@@ -1859,6 +2416,7 @@
       } else {
         detail = item.reason || "未能解析";
       }
+      if (item.parsed && item.reason) { detail += "；" + item.reason; }
       var row = document.createElement("div");
       row.className = "evidence-row reveal-up";
       row.innerHTML = '<span class="name">' + escapeHtml(String(item.name || "材料")) + '</span>'
@@ -1866,6 +2424,16 @@
         + (parsed ? "已解析" : "未解析") + '</span>'
         + '<span class="note">' + escapeHtml(String(detail)) + '</span>';
       box.appendChild(row);
+      if ((item.snippets || []).length) {
+        var excerpts = document.createElement("details");
+        excerpts.className = "reading-details";
+        excerpts.innerHTML = '<summary>查看原文摘录与位置 · ' + escapeHtml(item.engine || "文本读取") + (item.partial ? ' · 部分读取' : '') + '</summary>'
+          + item.snippets.map(function (s) { return '<p class="small"><strong>' + escapeHtml(s.locator) + '</strong> · ' + escapeHtml(s.quote) + '</p>'; }).join("");
+        box.appendChild(excerpts);
+      }
+      if (item.upload_id && currentTask) {
+        var original = document.createElement('a'); original.className='small d-block mb-2'; original.textContent='取回本机原文件核对页码与摘录'; original.href='/api/tasks/'+encodeURIComponent(currentTask)+'/material?id='+encodeURIComponent(item.upload_id); original.download=item.name; box.appendChild(original);
+      }
     });
     if (summary.text) {
       var line = document.createElement("div");
@@ -1912,6 +2480,7 @@
         ? " · 充分度 " + Math.round(data.evidence_sufficiency * 100) + "%" : "");
 
     var sourceBadge = function (source) {
+      if (source.indexOf("材料正文中读到") >= 0) { return ["已读取上传材料正文", "text-bg-primary"]; }
       if (source.indexOf("已上传") >= 0 || source.indexOf("有材料") >= 0) {
         return [source, "text-bg-success"];
       }
@@ -1944,7 +2513,7 @@
       per.innerHTML = '<div class="empty">还没有识别到具体的损失项目。</div>';
     }
     var statusMap = {
-      supported: ["可以支持", "text-bg-success"],
+      supported: ["待核计算基数", "text-bg-success"],
       standard: ["需按法定标准计算", "text-bg-warning"],
       unsupported: ["举证不能", "text-bg-danger"]
     };
@@ -2064,19 +2633,22 @@
     var list = $("strategyList");
     list.innerHTML = "";
     var color = { P0: "text-bg-danger", P1: "text-bg-warning", P2: "text-bg-secondary" };
-    strategies.forEach(function (item) {
-      var box = document.createElement("div");
-      box.className = "border rounded-3 p-3";
-      box.innerHTML = '<div class="d-flex gap-2 align-items-start">'
-        + '<span class="badge ' + (color[item.priority] || "text-bg-secondary") + '">' + item.priority + '</span>'
-        + '<div class="flex-grow-1">'
-        + '<div class="fw-semibold">' + item.action + '</div>'
-        + '<div class="small text-secondary mt-1">理由：' + item.reason + '</div>'
-        + '<div class="small text-secondary">预期：' + item.expected
-        + (item.materials && item.materials.length ? "｜需要：" + item.materials.join("、") : "")
-        + '</div></div></div>';
-      list.appendChild(box);
+    var more = document.createElement("details");
+    more.className = "reading-details";
+    var moreTitle = document.createElement("summary");
+    moreTitle.textContent = "其他备选行动（" + Math.max(0, strategies.length - 3) + " 项）";
+    more.appendChild(moreTitle);
+    strategies.forEach(function (item, index) {
+      var box = document.createElement("details");
+      box.className = "strategy-detail mb-2";
+      box.innerHTML = '<summary><span class="badge ' + (color[item.priority] || "text-bg-secondary") + '">' + escapeHtml({ P0: "优先", P1: "随后", P2: "备选" }[item.priority] || item.priority) + '</span>'
+        + escapeHtml(item.action) + '</summary>'
+        + '<div class="small text-secondary">理由：' + escapeHtml(item.reason) + '</div>'
+        + '<div class="small text-secondary">预期：' + escapeHtml(item.expected)
+        + (item.materials && item.materials.length ? "｜需要：" + escapeHtml(item.materials.join("、")) : "") + '</div>';
+      (index < 3 ? list : more).appendChild(box);
     });
+    if (strategies.length > 3) { list.appendChild(more); }
   }
 
   function renderCitations(citations) {
@@ -2090,8 +2662,8 @@
       card.className = "border rounded-3 p-2";
       card.innerHTML = '<div class="d-flex align-items-center gap-2">'
         + '<span class="badge ' + grade[1] + '">' + grade[0] + '</span>'
-        + '<span class="small fw-semibold">' + item.label + '</span></div>'
-        + '<div class="small text-secondary mt-1">' + (item.note || "无说明") + '</div>';
+        + '<span class="small fw-semibold">' + escapeHtml(item.label) + '</span></div>'
+        + '<div class="small text-secondary mt-1">' + escapeHtml(item.note || "无说明") + '</div>';
       box.appendChild(card);
     });
   }
@@ -2105,14 +2677,16 @@
       var card = document.createElement("div");
       card.className = "border rounded-3 p-2";
       card.innerHTML = '<div class="d-flex align-items-center gap-2">'
-        + '<span class="badge ' + (color[item.severity] || "text-bg-secondary") + '">' + item.severity + '</span>'
-        + '<span class="small fw-semibold">' + item.category + '</span></div>'
-        + '<div class="small mt-1">' + item.detail + '</div>'
-        + '<div class="small text-secondary">依据：' + item.basis + '</div>';
+        + '<span class="badge ' + (color[item.severity] || "text-bg-secondary") + '">' + (SEVERITY_LABEL[item.severity] || item.severity) + '</span>'
+        + '<span class="small fw-semibold">' + escapeHtml(item.category) + '</span></div>'
+        + '<div class="small mt-1">' + escapeHtml(item.detail) + '</div>'
+        + '<div class="small text-secondary">依据：' + escapeHtml(item.basis) + '</div>';
       box.appendChild(card);
     });
   }
 
+  var printingReport = false;
+  var printOpenDetails = [];
   function parseReport(text) {
     var sections = [];
     var current = null;
@@ -2130,27 +2704,62 @@
     });
   }
 
-  function renderReport(report) {
-    var sections = parseReport(report);
+  function renderReport(report, structured) {
+    var sections = Array.isArray(structured) ? structured : parseReport(report);
     var card = $("reportCard");
     var box = $("report");
     if (!sections.length) { card.classList.add("d-none"); return; }
     card.classList.remove("d-none");
     box.innerHTML = "";
+    var select = document.createElement("select");
+    select.id = "reportChapter";
+    select.className = "form-select";
+    select.setAttribute("aria-label", "选择报告章节");
+    var placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "选择要阅读的章节（共 " + sections.length + " 章）";
+    select.appendChild(placeholder);
+    var reading = document.createElement("div");
+    reading.className = "report-reading d-none";
+    var body = document.createElement("pre");
+    reading.appendChild(body);
+    var printCopy = document.createElement("div");
+    printCopy.className = "report-print";
     sections.forEach(function (section, index) {
-      var details = document.createElement("details");
-      details.className = "report-section";
-      details.open = index < 3;
-      var summary = document.createElement("summary");
-      summary.textContent = section.title;
-      var pre = document.createElement("pre");
-      pre.textContent = section.body;
-      details.append(summary, pre);
-      box.appendChild(details);
+      var option = document.createElement("option");
+      option.value = section.id || String(index);
+      option.textContent = section.title;
+      select.appendChild(option);
+      var item = document.createElement("section");
+      item.className = "report-section";
+      var title = document.createElement("h3");
+      title.textContent = section.title;
+      var full = document.createElement("pre");
+      full.textContent = section.body;
+      item.append(title, full);
+      printCopy.appendChild(item);
     });
+    select.addEventListener("change", function () {
+      reading.classList.toggle("d-none", select.value === "");
+      var selected = sections.find(function (section, index) { return (section.id || String(index)) === select.value; });
+      body.textContent = selected ? selected.body : "";
+    });
+    box.append(select, reading, printCopy);
+    var editor = document.createElement("details");
+    editor.className = "reading-details mt-3";
+    editor.innerHTML = '<summary>编辑我的工作稿 <span>原报告可随时对照</span></summary><label class="form-label mt-2" for="draftEditor">工作稿</label><textarea class="form-control" id="draftEditor" rows="15"></textarea><div class="d-flex gap-2 mt-2"><button type="button" class="btn btn-primary btn-sm" id="saveDraft">保存新版本</button><button type="button" class="btn btn-outline-secondary btn-sm" id="downloadDraft">下载工作稿</button><select class="form-select form-select-sm" id="draftVersions" aria-label="历史工作稿版本"><option value="">选择历史版本</option></select></div><p class="form-text" id="draftStatus" role="status"></p>';
+    box.appendChild(editor);
+    $("saveDraft").onclick = function () { saveWork({draft: $("draftEditor").value}); };
+    $("downloadDraft").onclick = function () {
+      var blob = new Blob([$("draftEditor").value], {type: "text/markdown;charset=utf-8"});
+      var href = URL.createObjectURL(blob), a = document.createElement("a"); a.href = href; a.download = "案理-我的工作稿.md"; a.click(); setTimeout(function () { URL.revokeObjectURL(href); }, 2000);
+    };
+    $("draftVersions").onchange = function () { var old = (workData.history || []).find(function (h) { return String(h.version) === $("draftVersions").value; }); if (old) { $("draftEditor").value = old.draft; $("draftStatus").textContent = "已载入历史稿，保存后成为新版本。"; } };
+    loadWork();
   }
 
   function fillSample(key) {
+    loadedScenario = null; sampleFiles = []; $("files").value = ""; $("scenarioResult").hidden = true;
     var group = SAMPLES[key];
     if (!group) { return; }
     var sample = group[role] || group.claimant;
@@ -2175,12 +2784,13 @@
       (fallback ? "（主张方视角示例）" : "（" + (ROLES.filter(function (item) {
         return item[0] === role;
       })[0] || ["", "当前身份"])[1] + "视角示例）")
-        + "示例会完整跑一遍检索、引用核验、双方对抗与质证复核。",
+        + "已载入案情；运行后按案件类型、信息与证据情况进入相应流程。",
       "muted"
     );
   }
 
   function insertTemplate() {
+    loadedScenario = null; sampleFiles = []; sampleConfirmed = []; lastSampleKey = ""; $("scenarioResult").hidden = true;
     var text = TEMPLATES[role] || TEMPLATES.claimant;
     insertedTemplate = text;
     $("desc").value = text;
@@ -2207,6 +2817,7 @@
 
   function continueAnalysis() {
     if (!currentTask) { return; }
+    runningScenario = null; $("scenarioResult").hidden = true;
     var btn = $("continue");
     btn.disabled = true;
     $("continueSpin").classList.remove("d-none");
@@ -2254,6 +2865,7 @@
 
   function waiveAndContinue() {
     if (!currentTask) { return; }
+    runningScenario = null; $("scenarioResult").hidden = true;
     var btn = $("waive");
     btn.disabled = true;
     addLog("材料说明", "已记录：这些材料暂时拿不出来，按现有情况出结论。", "muted");
@@ -2272,6 +2884,58 @@
       btn.disabled = false;
     });
   }
+
+
+  function scenarioById(id) { return TEST_SCENARIOS.filter(function (s) { return s.id === id; })[0]; }
+  function stateName(state) { return (STATE_TEXT[state] || [state])[0]; }
+  function downloadText(name, text, mime) {
+    var link = document.createElement("a"), url = URL.createObjectURL(new Blob([text], {type:mime || "text/plain;charset=utf-8"}));
+    link.href=url; link.download=name; link.click(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function renderScenarioList() {
+    var category=$("scenarioCategory").value, evidence=$("scenarioEvidence").value, query=$("scenarioSearch").value.trim().toLowerCase();
+    var matches=TEST_SCENARIOS.filter(function (s) { return (!category || s.category===category) && (!evidence || s.evidence_level===evidence) && (!query || (s.title+s.category+s.evidence_level+s.checks.join(" ")).toLowerCase().indexOf(query)>=0); });
+    if (matches.length && !matches.some(function (s) { return s.id===selectedScenario; })) { selectedScenario=matches[0].id; }
+    $("scenarioCount").textContent="显示 "+matches.length+" / "+TEST_SCENARIOS.length+" 个场景";
+    $("scenarioList").innerHTML=matches.map(function (s) { return '<button type="button" class="scenario-row" data-scenario-id="'+escapeHtml(s.id)+'" aria-pressed="'+String(s.id===selectedScenario)+'"><span class="case-code">'+String(TEST_SCENARIOS.indexOf(s)+1).padStart(2,"0")+'</span><span><strong>'+escapeHtml(s.title)+'</strong><small>'+escapeHtml(s.category)+' · '+escapeHtml(s.evidence_level)+' · '+escapeHtml(stateName(s.expected_state))+'</small></span><span class="case-arrow" aria-hidden="true">›</span></button>'; }).join("") || '<div class="empty">没有匹配场景，请调整筛选条件。</div>';
+    $("scenarioPreview").hidden=!matches.length;
+    Array.prototype.forEach.call($("scenarioList").querySelectorAll("button"),function (b) { b.addEventListener("click",function () { selectedScenario=b.getAttribute("data-scenario-id"); renderScenarioList(); }); });
+    if(matches.length) { renderScenarioPreview(); }
+  }
+  function renderScenarioPreview() {
+    var s=scenarioById(selectedScenario); if(!s) { return; } var input=s.roles[$("scenarioRole").value];
+    $("scenarioMeta").textContent=s.id+" · "+s.category+" · "+s.evidence_level+" · 虚构数据";
+    $("scenarioTitle").textContent=s.title; $("scenarioDescription").textContent=input.desc;
+    $("scenarioExpected").textContent=stateName(s.expected_state)+(s.category==="刑事" || s.category==="行政" ? "（超出范围）" : "");
+    $("scenarioChecks").innerHTML=s.checks.map(function (text) { return '<li>'+escapeHtml(text)+'</li>'; }).join("");
+    $("scenarioMaterials").textContent=input.files.length ? "提交 "+input.files.length+" 份模拟文件，程序会读取正文。" : input.evidence.length ? "模拟确认持有："+input.evidence.join("、")+"。不等于上传或核验原件。" : "不附带文件，也不勾选持有材料；描述中的材料信息仍会由程序识别。";
+    input.files.forEach(function (file) { var b=document.createElement("button"); b.type="button"; b.className="btn btn-outline-secondary btn-sm d-block"; b.textContent="下载 "+file.name; b.addEventListener("click",function () { downloadText(file.name,file.text); }); $("scenarioMaterials").appendChild(b); });
+    $("loadScenario").disabled=isRunning; $("runScenario").disabled=isRunning;
+  }
+  function loadTestScenario(id, selectedRole, navigate) {
+    if(isRunning) { return; } var s=scenarioById(id); if(!s) { return; } var input=s.roles[selectedRole];
+    loadedScenario=s; role=selectedRole; lastSampleKey=""; insertedTemplate=""; sampleDesc=input.desc;
+    sampleConfirmed=input.evidence.slice(); sampleFiles=input.files.map(function (f) { return new File([f.text],f.name,{type:"text/plain"}); });
+    $("files").value=""; $("desc").value=input.desc; $("expectation").value=input.expect || ""; fillRegions(null,s.region); renderRoles();
+    $("filelist").textContent=sampleFiles.length ? "已附带模拟测试文件："+sampleFiles.map(function (f) { return f.name; }).join("、") : sampleConfirmed.length ? "测试数据：模拟确认持有 "+sampleConfirmed.join("、")+"；未上传或核验原件。" : "测试数据：不附带文件或持有材料确认。";
+    $("scenarioResult").hidden=false; $("scenarioResult").innerHTML='<strong>已载入：'+escapeHtml(s.title)+'</strong><p>预期流程：'+escapeHtml(stateName(s.expected_state))+'。启动后对照下列检查点；修改案情或上传自己的文件后，将退出该场景测试。</p><p>'+s.checks.map(escapeHtml).join('；')+'</p>';
+    if(navigate!==false) { selectResultView("input"); }
+  }
+  function renderScenarioResult(data) {
+    if(!runningScenario || isRunning && data.state==="RUNNING") { return; }
+    var s=runningScenario, matched=data.state===s.expected_state;
+    $("scenarioResult").hidden=false; $("scenarioResult").innerHTML='<strong>'+escapeHtml(s.title)+' · '+(matched ? '流程状态符合预期' : '流程状态不同，请检查')+'</strong><p>预期：'+escapeHtml(stateName(s.expected_state))+'；本次：'+escapeHtml(stateName(data.state))+'. 这只核对流程状态，内容需按检查点人工核对。</p><p>'+s.checks.map(escapeHtml).join('；')+'</p><button type="button" class="btn btn-outline-secondary btn-sm" data-back-to-scenarios>继续测试其他场景 →</button>';
+    $("scenarioResult").querySelector("[data-back-to-scenarios]").addEventListener("click",function () { selectResultView("scenarios"); renderScenarioPreview(); });
+  }
+  $("openScenarios").addEventListener("click",function () { selectResultView("scenarios"); });
+  $("scenarioCategory").addEventListener("change",renderScenarioList);
+  $("scenarioEvidence").addEventListener("change",renderScenarioList);
+  $("scenarioSearch").addEventListener("input",renderScenarioList);
+  $("scenarioRole").addEventListener("change",renderScenarioPreview);
+  $("loadScenario").addEventListener("click",function () { loadTestScenario(selectedScenario,$("scenarioRole").value); });
+  $("runScenario").addEventListener("click",function () { loadTestScenario(selectedScenario,$("scenarioRole").value); start(); });
+  $("downloadScenarios").addEventListener("click",function () { downloadText("案理-32个测试场景.json",JSON.stringify(TEST_SCENARIOS,null,2),"application/json;charset=utf-8"); });
+  renderScenarioList();
 
   renderRoles();
   renderStages("RECEIVED");
@@ -2322,6 +2986,7 @@
   $("sampleAtFault").addEventListener("click", function () { fillSample("atFault"); });
   $("sampleCriminal").addEventListener("click", function () { fillSample("criminal"); });
   $("sampleBigRisk").addEventListener("click", function () { fillSample("bigrisk"); });
+  $("tryDemo").addEventListener("click", function () { selectResultView("scenarios"); });
   $("templateBtn").addEventListener("click", insertTemplate);
   $("exportBtn").addEventListener("click", function () {
     if (!currentTask) { return; }
@@ -2329,38 +2994,76 @@
     var fmt = (formatSelect && formatSelect.value) || "md";
     var label = fmt === "csv" ? "金额认定表"
       : (fmt === "docx" ? "Word 版分析报告" : "Markdown 全文报告");
-    // 导出前先把性质说清楚：这是参考性质的分析结果，不是可径行使用的法律文书
-    var confirmed = window.confirm(
-      "即将导出「" + label + "」。\n\n" +
-      "内容为智能体分析结果，仅供学习与参考，不构成法律意见，不替代执业律师；" +
-      "金额为按现有材料估算的约数，最终以证据和裁判认定为准，使用前请人工复核。\n\n确认导出？"
-    );
-    if (!confirmed) { return; }
+    // 点击即可下载，参考性质与复核提示保留在页面及报告中。
     var notice = $("exportNotice");
     if (notice) { notice.classList.remove("d-none"); }
     addLog("导出报告", "正在生成" + label + "…", "muted");
-    window.open("/api/tasks/" + currentTask + "/export?format=" + encodeURIComponent(fmt), "_blank");
+    var exportButton = $("exportBtn");
+    exportButton.disabled = true;
+    fetch("/api/tasks/" + currentTask + "/export?format=" + encodeURIComponent(fmt))
+      .then(function (response) {
+        if (!response.ok) {
+          return response.json().catch(function () { return {}; }).then(function (error) {
+            throw new Error(error.msg || "报告下载失败，请刷新页面后重试。");
+          });
+        }
+        return response.blob();
+      }).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = "案理报告-" + currentTask + "." + fmt;
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+        addLog("导出报告", "报告已生成，请查看浏览器下载列表。", "muted");
+      }).catch(function (error) { showError("导出失败：" + error.message); })
+      .finally(function () { exportButton.disabled = false; });
   });
   $("printBtn").addEventListener("click", function () {
+    printingReport = true;
+    printOpenDetails = Array.prototype.map.call(document.querySelectorAll("details"), function (item) {
+      return [item, item.open];
+    });
     // 打印前展开全部折叠章节，保证 PDF 里内容完整
     Array.prototype.slice.call(document.querySelectorAll("details")).forEach(function (item) {
       item.open = true;
     });
     window.print();
   });
+  window.addEventListener("afterprint", function () {
+    printOpenDetails.forEach(function (item) { item[0].open = item[1]; });
+    printingReport = false;
+  });
   $("run").addEventListener("click", start);
+  $("editCase").addEventListener("click", function () {
+    selectResultView("input");
+    $("desc").focus({ preventScroll: true });
+  });
+  $("newCase").addEventListener("click", function () {
+    currentTask = "";
+    saveTaskHandle();
+    window.location.assign("?fresh=1");
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#resultNav button"), function (button) {
+    button.addEventListener("click", function () { selectResultView(button.getAttribute("data-result-view")); });
+  });
   $("continue").addEventListener("click", continueAnalysis);
   $("waive").addEventListener("click", waiveAndContinue);
   $("approve").addEventListener("click", approveAndContinue);
   $("files").addEventListener("change", function () {
+    sampleFiles = []; sampleConfirmed = []; loadedScenario = null; $("scenarioResult").hidden = true;
     var names = Array.prototype.slice.call($("files").files).map(function (file) { return file.name; });
     $("filelist").textContent = names.length
       ? "已选择 " + names.length + " 个文件：" + names.join("、")
-      : "可多选。有票据或原件的按凭证金额认定；只有口头说明又没有凭证的，通常不予支持。";
+      : "可多选。勾选表示你持有该材料。原件真实性、内容是否证明本案事实及计算条件仍须核对。";
+  });
+  ["expectation", "region"].forEach(function (id) {
+    $(id).addEventListener("change", function () { loadedScenario = null; $("scenarioResult").hidden = true; });
   });
   // 用户改动手写案情后，示例里附带的材料不再自动计入
   $("desc").addEventListener("input", function () {
-    if (sampleDesc && $("desc").value !== sampleDesc && sampleConfirmed.length) {
+    if (sampleDesc && $("desc").value !== sampleDesc) {
+      loadedScenario = null; lastSampleKey = ""; sampleFiles = []; $("scenarioResult").hidden = true;
       sampleConfirmed = [];
       $("filelist").textContent = "已改动手写案情：示例材料不再自动计入，请按实际情况上传或勾选。";
     }
@@ -2368,6 +3071,11 @@
 
   // 演示模式：带 ?demo=car 或 ?demo=consumption 打开时自动跑一遍，便于截图与现场讲解
   var params = new URLSearchParams(window.location.search);
+  // 投屏只放大字体与间距，保留响应式断点和滚动区域。
+  if (params.get("present") === "1") {
+    document.body.classList.add("present");
+    $("presentBadge").hidden = false;
+  }
   var demoRole = params.get("role");
   if (demoRole && ROLE_TEXT[demoRole]) {
     role = demoRole;

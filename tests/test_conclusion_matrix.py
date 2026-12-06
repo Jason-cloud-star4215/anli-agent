@@ -37,14 +37,12 @@ class MatrixTest(unittest.TestCase):
             if cell["ratio"] != 0.0 or cell["role"] == "judge":
                 continue
             with self.subTest(role=cell["role"], label=cell["label"]):
-                if cell["role"] == "claimant":
-                    self.assertIn("缺乏责任基础", cell["first"])
-                else:
-                    self.assertIn("对你有利", cell["first"])
+                self.assertEqual(cell["state"], "NEEDS_INFO")
+                self.assertIn("保险", cell["first"])
 
     def test_client_majority_leads_with_the_split(self):
         for cell in self.cells:
-            if not cell["majority"] or cell["no_basis"] or cell["role"] == "judge":
+            if not cell["majority"] or cell["ratio"] == 0 or cell["role"] == "judge":
                 continue
             with self.subTest(role=cell["role"], label=cell["label"]):
                 self.assertTrue(
@@ -56,10 +54,10 @@ class MatrixTest(unittest.TestCase):
         """责任基础不成立时不再索要材料：补得再齐也改变不了责任认定。"""
 
         for cell in self.cells:
-            if not cell["no_basis"]:
+            if cell["ratio"] != 0:
                 continue
             with self.subTest(role=cell["role"], label=cell["label"]):
-                self.assertEqual(cell["state"], "DELIVERED")
+                self.assertEqual(cell["state"], "NEEDS_INFO")
                 self.assertFalse(cell["asked_evidence"])
 
     def test_full_evidence_delivers_except_when_liability_is_absent(self):
@@ -67,13 +65,13 @@ class MatrixTest(unittest.TestCase):
             if cell["evidence"] != "充足" or cell["role"] == "judge":
                 continue
             with self.subTest(role=cell["role"], label=cell["label"]):
-                self.assertEqual(cell["state"], "DELIVERED", cell["first"])
+                self.assertEqual(cell["state"], "NEEDS_INFO" if cell["ratio"] == 0 else "DELIVERED", cell["first"])
 
     def test_missing_evidence_still_gates_normal_cases(self):
         """普通案子的证据闸门不能被这一轮改动顺手关掉。"""
 
         for cell in self.cells:
-            if cell["evidence"] != "不足" or cell["no_basis"] or cell["role"] == "judge":
+            if cell["evidence"] != "不足" or cell["ratio"] == 0 or cell["role"] == "judge":
                 continue
             with self.subTest(role=cell["role"], label=cell["label"]):
                 self.assertEqual(cell["state"], "NEEDS_EVIDENCE")

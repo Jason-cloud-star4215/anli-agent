@@ -7,10 +7,12 @@
 from __future__ import annotations
 
 import re
+import math
 
 from .materials import cross_check_amounts, evidence_from_materials, summarize
 from .models import CaseProfile
 from .item_assessment import assess_items, sufficiency
+from .unrecognized import find_unrecognized_claims
 
 # --------------------------------------------------------------------- 案由识别
 CAUSE_KEYWORDS: dict[str, list[str]] = {
@@ -124,11 +126,34 @@ DOC_MORPHEMES = ("书", "票", "据", "证", "明", "水", "图", "告", "定", 
 
 
 def classify_cause(text: str) -> str:
-    scores: dict[str, int] = {}
-    for cause, keywords in CAUSE_KEYWORDS.items():
-        scores[cause] = sum(1 for keyword in keywords if keyword in text)
-    best = max(scores, key=lambda key: scores[key])
-    return best if scores[best] > 0 else "一般民事纠纷"
+    return review_cause(text)['selected'] or '一般民事纠纷'
+
+
+def review_cause(text: str) -> dict:
+    """并列时请求确认，用户确认只代表本轮处理方向。"""
+    confirmations = re.findall(r'(?:^|\n)【案由确认】([^\n]*)', text or '')
+    raw = re.sub(r'(?:^|\n)【案由确认】[^\n]*', '', text or '')
+    hits = {cause: [word for word in words if word in raw] for cause, words in CAUSE_KEYWORDS.items()}
+    # 事故材料中的工资流水、工资照发和单位名称是损失核对线索，
+    # 没有独立劳动争议表达时，不让这些背景词制造并列案由。
+    labor = hits['劳动争议']
+    if labor and set(labor) <= {'公司','工资','社保'} and any(words for cause, words in hits.items() if cause != '劳动争议'):
+        if not re.search(r'欠薪|(?:拖欠|克扣|扣发|未发|不发).{0,8}工资|工资.{0,8}(?:争议|拖欠|不发)|社保.{0,8}(?:未缴|漏缴|断缴)', raw):
+            hits['劳动争议'] = []
+    best = max((len(words) for words in hits.values()), default=0)
+    candidates = [{'cause':cause, 'score':len(words), 'keywords':words}
+                  for cause, words in hits.items() if best and len(words) == best]
+    selected = candidates[0]['cause'] if len(candidates) == 1 else None
+    status = 'clear' if selected else ('needs_confirmation' if candidates else 'unknown')
+    if confirmations:
+        answer = confirmations[-1].strip()
+        if answer in {c['cause'] for c in candidates}:
+            selected, status = answer, 'confirmed'
+        else:
+            selected, status = None, 'needs_confirmation' if candidates else 'unknown'
+    return {'status':status, 'selected':selected, 'candidates':candidates,
+            'basis':'案情存在多个同等匹配的纠纷类型，请确认本轮要处理哪一类；有多个独立纠纷时分别咨询。' if status == 'needs_confirmation' else '关键词仅用于分流，案由及法律关系仍需核对。',
+            'question':'这次要处理哪一类纠纷？' if status == 'needs_confirmation' else ''}
 
 
 def parse_responsibility(text: str, cause: str = "", role: str | None = None) -> float:
@@ -160,60 +185,81 @@ def _subject_before(text: str, position: int, role: str | None = None, window: i
 def parse_responsibility_detail(
     text: str, cause: str = "", role: str | None = None
 ) -> tuple[float, str]:
-    """返回 (对方责任比例, 依据说明)。
+    """兼容数值接口；未知时的 1.0 仅为占位，编排与视图必须检查审核状态。"""
+    review = review_responsibility(text, cause, role)
+    value = review["ratio"]
+    return (1.0 if value is None else value), review["basis"]
 
-    这个比例在产品里统一表示「对方（被告）应当承担的比例」，所以要判断主体：
 
-    - 「对方负主要责任」→ 0.7；「我负主要责任」→ 0.3（对方只承担次要责任）；
-    - 「我负全部责任 / 对方无责任」→ 0.0，也就是**向对方索赔没有责任基础**；
-    - 只写程度不写主体时沿用旧口径（按程度取值）。
-
-    以前只认程度不认主体，会把「我负全部责任」算成对方赔 100%——
-    那是把责任判反了，属于会误导用户的严重错误。
-    """
-
+def review_responsibility(text: str, cause: str = "", role: str | None = None) -> dict:
+    """审核用户描述的责任口径，不把口头描述当成原件核验。"""
     if cause and not responsibility_applies(cause):
-        # 该案由不按责任比例分摊，一律按 100% 处理
-        return 1.0, "该案由不按责任比例分摊，按全额计算"
-
+        return dict(status="not_applicable", ratio=1.0, basis="该案由不按责任比例分摊，按全额计算", snippets=[], questions=[])
+    raw = (text or "").rsplit("【责任澄清】", 1)[-1]
     is_defendant = str(role) in ("defendant", "Role.DEFENDANT")
-
-    def defendant_share_of(subject: str, ratio: float) -> float:
-        """把「谁承担多大比例」换算成产品统一口径：被告承担多少。"""
-
+    findings = []
+    ambiguous = []
+    def share(subject, value):
         if subject == "self":
-            # 我方 = 原告（主张方）/ 被告（抗辩方）
-            return ratio if is_defendant else round(1.0 - ratio, 2)
-        if subject == "other":
-            return round(1.0 - ratio, 2) if is_defendant else ratio
-        return ratio  # 没写主体：沿用旧口径（按程度取被告比例）
-
-    findings: list[tuple[str, str, float]] = []
-    for keywords, ratio in RESPONSIBILITY_LEVELS:
-        for keyword in keywords:
-            start = text.find(keyword)
-            while start >= 0:
-                subject = _subject_before(text, start, role)
-                findings.append((subject, keyword, defendant_share_of(subject, ratio)))
-                start = text.find(keyword, start + len(keyword))
-
-    if not findings:
-        return 1.0, ""
-
-    explicit = [item for item in findings if item[0]]
-    subject, keyword, share = (explicit or findings)[0]
-    # 说明里用当事人身份写清楚，别让法官视角看到「我方」这种第一人称
-    if is_defendant:
-        self_label, other_label = "我方（被告）", "对方（原告）"
-    elif str(role) in ("judge", "Role.JUDGE"):
-        self_label, other_label = "原告侧", "被告侧"
+            return value if is_defendant else round(1 - value, 4)
+        return round(1 - value, 4) if is_defendant else value
+    for clause in re.split(r"[。；;\n]", raw):
+        # 负面、假设和双方争议不可按一个明确比例处理。
+        uncertain = bool(re.search(r"(?:尚未|未|没有|没).{0,8}(?:认定(?!书)|确认|确定)|责任(?:不明|未定)|(?:不认可|不认同|存在争议|尚有争议)|(?:认为|声称|坚持|猜测|假如|假设|如果|可能|是否).{0,20}(?:全责|责任|承担|[%％])|(?:只是.{0,5}猜测|仅为假设|仍待确认)", clause))
+        hits = []
+        for keywords, value in RESPONSIBILITY_LEVELS:
+            for keyword in keywords:
+                for match in re.finditer(re.escape(keyword), clause):
+                    prefix = clause[max(0, match.start() - 5):match.start()]
+                    negated = bool(re.search(r"(?:不是|并非|没有|不负|不承担|未认定|否认).{0,3}$", prefix))
+                    hits.append((match.start(), match.end(), keyword, value, False, negated))
+        for match in re.finditer(r"(?:承担|负|责任比例(?:为|是)?|赔偿比例(?:为|是)?)\s*(\d+(?:\.\d+)?)\s*[%％]", clause):
+            value = float(match.group(1)) / 100
+            prefix = clause[max(0, match.start()-8):match.start()]
+            negated = bool(re.search(r'(?:不|未|没有|没|否认|至多|最多|至少).{0,2}$', prefix))
+            hits.append((match.start(), match.end(), match.group(0), value, True, not 0 <= value <= 1 or negated))
+        # 较长词优先，避免“不承担任何责任/无任何责任”等别名重复匹配。
+        occupied = []
+        for start, end, keyword, value, numeric, negated in sorted(hits, key=lambda x: (x[0], -(x[1] - x[0]))):
+            if any(start >= a and end <= b for a, b in occupied):
+                continue
+            occupied.append((start, end))
+            subject = _subject_before(clause, start, role, window=32)
+            if keyword == "同等责任" and "双方" in clause[:start]:
+                subject = "other"
+            if not subject or negated or uncertain:
+                ambiguous.append(clause.strip())
+                continue
+            findings.append(dict(ratio=share(subject, value), snippet=clause.strip(), numeric=numeric, estimated=value in (0.3, 0.7) and not numeric))
+        if uncertain and clause.strip() not in ambiguous:
+            ambiguous.append(clause.strip())
+    snippets = list(dict.fromkeys([f["snippet"] for f in findings] + ambiguous))[:8]
+    question = "请说明当前责任由谁承担、是否有明确比例，并区分正式认定与双方各自说法。可修改案情，或以【责任澄清】补充当前口径。"
+    if re.search(r"三车|多车|多个责任主体|第三辆|第三方.{0,8}(?:责任|过错)", raw):
+        status, basis = "complex", "涉及多个责任主体，不能按双方比例直接换算"
+    elif ambiguous:
+        status, basis = "unclear", "责任主体、否定或争议表述需要确认"
+    elif not findings:
+        status, basis = "unknown", "尚未说明责任，不能默认被告承担全部责任"
     else:
-        self_label, other_label = "我方（原告）", "对方（被告）"
-    if subject == "self":
-        return share, f"按描述，{keyword}由{self_label}承担 → 被告承担 {share:.0%}"
-    if subject == "other":
-        return share, f"按描述，{keyword}由{other_label}承担 → 被告承担 {share:.0%}"
-    return share, f"按描述提到{keyword}，未写清由谁承担，暂按程度取值（被告 {share:.0%}）"
+        # 同一说法的明确比例优先于主次责任的情景参数；其他冲突不能静默覆盖。
+        numeric = [f for f in findings if f["numeric"]]
+        selected = numeric or findings
+        shares = {f["ratio"] for f in selected}
+        incompatible = numeric and any(not f["estimated"] and not f["numeric"] and all(abs(f["ratio"] - n["ratio"]) > .001 for n in numeric) for f in findings)
+        if numeric and any(f["estimated"] and any((f["ratio"] > .5) != (n["ratio"] > .5) for n in numeric) for f in findings):
+            incompatible = True
+        if len(shares) != 1 or incompatible:
+            status, basis = "conflict", "责任描述相互矛盾，需要先确认当前有效口径"
+        else:
+            ratio = selected[0]["ratio"]
+            estimated = not numeric and any(f["estimated"] for f in findings)
+            status = "estimated" if estimated else "stated"
+            basis = f"按用户描述，被告承担 {ratio:.0%}；尚未核对责任原件与适用条件"
+            if estimated:
+                basis += "。主次责任比例为软件情景参数，不代表固定裁判比例"
+            return dict(status=status, ratio=ratio, basis=basis, snippets=snippets, questions=[])
+    return dict(status=status, ratio=None, basis=basis, snippets=snippets, questions=[question])
 
 
 def client_share_of(
@@ -258,9 +304,15 @@ def _occurrence_negated(text: str, start: int, end: int) -> bool:
     否则「医疗费发票；护理费票据还没找到」会把分号前的医疗费也拖下水）出现的
     后置否定短语。
     """
-    before = text[max(0, start - 8) : start]
+    prefix = re.split(r"[。；;，,！!？?\n\r]|但是|不过|但", text[:start])[-1]
+    before = prefix[-8:]
     if any(word in before for word in NEGATIONS):
         return True
+    # “没有A、B、C或D”：否定管辖整个连续列举，不能只看最近8字。
+    listed = re.search(r"(?:没有|缺少|未提供|找不到)([^。；;，,]{0,100})$", prefix)
+    if listed and re.search(r"[、或及和]", listed.group(1)):
+        if not re.search(r"但是|但|不过|已有|持有|提供了|有了|已经|齐全", listed.group(1)):
+            return True
     after = text[end : end + 20]
     cut = len(after)
     for i, ch in enumerate(after):
@@ -268,7 +320,9 @@ def _occurrence_negated(text: str, start: int, end: int) -> bool:
             cut = i
             break
     clause = after[:cut]
-    return any(word in clause for word in POST_NEGATIONS)
+    return any(word in clause for word in POST_NEGATIONS) or bool(
+        re.search(r"(?:也|都|均)?(?:没有|没了|未提供)(?=$|[，,])", clause)
+    )
 
 
 # 泛词：单独出现时指向不明，不能作为否决依据。
@@ -280,6 +334,8 @@ GENERIC_EVIDENCE_WORDS = frozenset(
 
 
 def extract_evidence(text: str) -> tuple[set[str], set[str]]:
+    # 工作台保险参数是计算输入；“商业险合同已核对：否”不能当作持有书面合同。
+    text = re.sub(r'【保险信息】[\s\S]*?(?=【|$)', '', text)
     """返回 (有材料迹象的证据, 仅口头提及的证据)。
 
     判定规则：
@@ -352,7 +408,7 @@ ITEM_ALIASES: dict[str, dict[str, list[str]]] = {
     "消费维权": {
         # 被告视角常说「订单金额 / 商品金额 / 货款」，这些同样指商品价款
         "商品价款": [
-            "商品价款", "订单金额", "商品金额", "货款", "手机花了",
+            "商品价款", "手机价款", "订单金额", "商品金额", "货款", "手机花了",
             "买的时候花了", "一共花了", "花了",
         ],
         # 只认明确写出金额的说法；「退一赔三」按商品价款三倍推算，避免把总诉求重复计一遍
@@ -364,7 +420,94 @@ ITEM_ALIASES: dict[str, dict[str, list[str]]] = {
     },
 }
 
-NUMBER = r"(\d+(?:\.\d+)?)\s*(万|千|元|块)?"
+NUMBER = r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(万|千|元|块)?"
+CHINESE_DIGITS = "零〇一二两三四五六七八九壹贰叁肆伍陆柒捌玖"
+CHINESE_NUMBER_CHARS = CHINESE_DIGITS + "十百千万拾佰仟点"
+
+
+def _chinese_amount(raw: str) -> float | None:
+    """常见完整中文金额；三千二等省略位数的写法留待确认。"""
+    digits = dict(zip("零〇一二两三四五六七八九壹贰叁肆伍陆柒捌玖", [0,0,1,2,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9]))
+    units = {'十':10,'拾':10,'百':100,'佰':100,'千':1000,'仟':1000}
+    if len(raw) > 32:
+        return None
+    if '点' in raw:
+        whole, fraction = raw.split('点', 1)
+        value = _chinese_amount(whole)
+        if value is None or not fraction or any(c not in digits for c in fraction):
+            return None
+        return value + float('0.' + ''.join(str(digits[c]) for c in fraction))
+    if all(c in digits for c in raw):
+        return float(''.join(str(digits[c]) for c in raw))
+    total = section = number = 0
+    pending = False
+    last_unit = 10000
+    zero_after_unit = False
+    for char in raw:
+        if char in digits:
+            digit = digits[char]
+            if pending and digit:
+                return None
+            if digit == 0:
+                zero_after_unit = True
+            number, pending = digit, bool(digit)
+        elif char in units:
+            unit = units[char]
+            if unit >= last_unit or (not pending and unit != 10):
+                return None
+            section += (number if pending else 1) * unit
+            number, pending, last_unit, zero_after_unit = 0, False, unit, False
+        elif char == '万':
+            if total or not (section or pending):
+                return None
+            total = (section + number) * 10000
+            section, number, pending, last_unit, zero_after_unit = 0, 0, False, 10000, False
+        else:
+            return None
+    if pending and (last_unit > 10 and (section or total)) and not zero_after_unit:
+        return None
+    return float(total + section + number)
+
+
+def extract_amount_candidates(text: str, cause: str) -> dict[str, list[float]]:
+    """金额与项目在同一局部语句内；日期、比例、其他项目的金额不能借用。"""
+    candidates: dict[str, list[float]] = {}
+    aliases_by_item = ITEM_ALIASES.get(cause, {})
+    original, marker, correction = text.rpartition("【金额澄清】")
+    segments = (original, correction) if marker else (text,)
+    for segment in segments:
+        found: dict[str, list[float]] = {}
+        for item, aliases in aliases_by_item.items():
+            for alias in aliases:
+                for match in re.finditer(re.escape(alias) + r"([^\d。；;\n]{0,8})" + NUMBER, segment):
+                    between = match.group(1)
+                    if any(other in between for name, others in aliases_by_item.items() if name != item for other in others):
+                        continue
+                    tail2 = segment[match.end():match.end()+2]
+                    if tail2 == "个月":
+                        continue
+                    if segment[match.end():match.end()+1] in ("年", "月", "日", "天", "岁", "%", "％", "个", "次", "人", "张", "份", "条", "轮", "页"):
+                        continue
+                    value = float(match.group(2).replace(",", "")) * AMOUNT_UNITS.get(match.group(3) or "元", 1.0)
+                    if not math.isfinite(value) or value < 0:
+                        continue
+                    if value not in found.setdefault(item, []):
+                        found[item].append(value)
+                # 中文金额须显式写元/块；排除日期、比例和跨项目借用。
+                pattern = re.escape(alias) + r"([^\d" + CHINESE_NUMBER_CHARS + r"。；;\n]{0,8})([" + CHINESE_NUMBER_CHARS + r"]+)\s*(元|块)"
+                for match in re.finditer(pattern, segment):
+                    between = match.group(1)
+                    if any(other in between for name, others in aliases_by_item.items() if name != item for other in others):
+                        continue
+                    prefix = segment[max(0, match.start()-6):match.start()] + between
+                    if re.search(r"不是|并非|没有|未发生|假设|如果|负|[-−]", prefix):
+                        continue
+                    value = _chinese_amount(match.group(2))
+                    if value is not None and math.isfinite(value) and value >= 0 and value not in found.setdefault(item, []):
+                        found[item].append(value)
+        # 带明确标记的澄清只覆盖本轮提到的项目，其他项目仍保留。
+        candidates.update(found)
+    return candidates
 
 
 def extract_amounts(text: str, cause: str) -> dict[str, float]:
@@ -373,24 +516,18 @@ def extract_amounts(text: str, cause: str) -> dict[str, float]:
     只认本案件类型下定义过的项目；认不出的金额一律忽略，宁可少算也不乱算。
     """
 
-    amounts: dict[str, float] = {}
-    for item, aliases in ITEM_ALIASES.get(cause, {}).items():
-        for alias in aliases:
-            match = re.search(re.escape(alias) + r"[^\d]{0,8}" + NUMBER, text)
-            if match:
-                amounts[item] = float(match.group(1)) * AMOUNT_UNITS.get(
-                    match.group(2) or "元", 1.0
-                )
-                break
-    return amounts
+    return {item: values[0] for item, values in extract_amount_candidates(text, cause).items() if len(values) == 1}
 
 
 def extract_expectation(text: str) -> float:
     """从原话里识别用户的心理预期金额，例如「我想要他赔我 12000 元」。"""
 
+    text = re.sub(r'【保险信息】[\s\S]*?(?=【|$)', '', text)
     values: list[float] = []
     pattern = r"(?:想要|要求|索赔|赔我|一共|总共|希望|应该赔|赔偿)[^\d]{0,8}" + NUMBER
     for match in re.finditer(pattern, text):
+        if re.search(r'比例|责任|期限|天数|年限', match.group(0)) or text[match.end():match.end()+1] in ('%', '％', '年', '月', '日', '天'):
+            continue
         values.append(
             float(match.group(1)) * AMOUNT_UNITS.get(match.group(2) or "元", 1.0)
         )
@@ -407,22 +544,24 @@ def infer_implied_items(cause: str, amounts: dict[str, float], text: str) -> dic
         and "惩罚性赔偿" not in amounts
     ):
         amounts = dict(amounts)
-        amounts["惩罚性赔偿"] = amounts["商品价款"] * 3
+        amounts["惩罚性赔偿"] = max(amounts["商品价款"] * 3, 500)
     return amounts
 
 
 def findings_to_profile_parts(
-    cause: str, findings, held: set[str] | None = None
+    cause: str, findings, strong: set[str] | None = None
 ) -> tuple[dict, dict, dict, list[str]]:
     """把逐项认定结果落回案情结构。
 
-    `held` 是用户手上已有（或已提及待上传）的证据集合。`missing` 必须是
-    「required 减去 held」的真缺失差集：把要件全集当缺失清单写进风险提示，
-    会出现「因缺少误工证明未计入」而用户明明已交误工证明的自相矛盾
-    ——主线案例的红队复核真实抓到过这一个问题。
+    `missing` 必须是「要件全集 − 已持有」的**差集**，不是要件全集。
+    误工费的要件是〔误工证明、工资流水〕，用户已交误工证明时，
+    补证清单只能写「缺工资流水」——写成「缺误工证明、工资流水」会让
+    用户去补一份他手上已经有的材料，同时在同一份报告里产生
+    「结论说缺、金额计算说有」的自相矛盾。
     """
 
     rules = CLAIM_RULES.get(cause, {})
+    held = strong or set()
     supported: dict[str, float] = {}
     blocked: dict[str, dict[str, object]] = {}
     notes: list[str] = []
@@ -431,11 +570,12 @@ def findings_to_profile_parts(
             supported[finding.item] = finding.counted
             continue
         rule = rules.get(finding.item) or {"strengthen": []}
+        required = list(finding.required)
+        missing = [name for name in required if name not in held]
         blocked[finding.item] = {
             "amount": finding.claimed,
-            "missing": [
-                name for name in finding.required if held is None or name not in held
-            ],
+            "missing": missing,
+            "required": required,
             "strengthen": rule.get("strengthen", []),
             "kind": finding.status,
             "standard": finding.standard,
@@ -464,7 +604,8 @@ def build_profile(
 
     text = description.strip()
     file_names = file_names or []
-    cause = classify_cause(text + " " + " ".join(file_names))
+    cause_review = review_cause(" ".join(file_names) + "\n" + text)
+    cause = cause_review['selected'] or '一般民事纠纷'
     strong_text, weak_text = extract_evidence(text)
     evidence_from_files = infer_evidence_from_filenames(file_names)
     # 用户明确勾选「我已有这份材料」的，直接按有材料处理，不依赖文件名识别
@@ -483,10 +624,17 @@ def build_profile(
         if item not in amounts and any(alias in text for alias in aliases)
     ]
     item_findings = assess_items(cause, amounts, strong, weak, quality_answers)
-    # held 只算 strong：weak 是「仅口头提及 / 还没找到」，恰是缺的证据本体
-    supported, blocked, partial, notes = findings_to_profile_parts(
-        cause, item_findings, held=strong
-    )
+    supported, blocked, partial, notes = findings_to_profile_parts(cause, item_findings, strong)
+
+    # 用户提了、但本系统没有对应计算规则的赔偿项目。
+    # 绝不能让它静默消失——报告看起来一切正常、却漏掉了用户最在意的那一项，
+    # 是这个领域最危险的失败模式（斯坦福 Justice Innovation 2026 课程报告有实例记录）。
+    _known_aliases = {
+        alias
+        for names in ITEM_ALIASES.get(cause, {}).values()
+        for alias in names
+    } | set(CLAIM_RULES.get(cause, {})) | set(amounts)
+    unrecognized = find_unrecognized_claims(text, recognized=set(amounts), known_aliases=_known_aliases)
 
     sources: dict[str, str] = {}
     for item in sorted(evidence):
@@ -508,8 +656,9 @@ def build_profile(
         else:
             sources[item] = "仅口头提及，待补材料"
 
-    required = sorted({need for rule in CLAIM_RULES.get(cause, {}).values() for need in rule["required"]})
-    missing = [item for item in required if item not in evidence]
+    relevant = set(amounts) | set(unquantified)
+    required = sorted({need for name, rule in CLAIM_RULES.get(cause, {}).items() if name in relevant for need in rule["required"]})
+    missing = sorted((set(required) | explicitly_missing_evidence(text)) - strong)
 
     # 材料解析结果要说给人听：读到了几份、哪几份读不到、金额对不上在哪
     material_summary = summarize(material_facts or [])
@@ -525,9 +674,10 @@ def build_profile(
     responsibility_ratio, responsibility_basis = parse_responsibility_detail(
         text, cause, role
     )
+    responsibility_review = review_responsibility(text, cause, role)
     # 对方完全不担责（我方全责 / 对方无责任）：索赔缺乏责任基础，
     # 后面的结论、策略与文书都要据此改口径，不能继续按「能拿多少」讲
-    claim_has_no_basis = responsibility_applies(cause) and responsibility_ratio <= 0.0
+    claim_has_no_basis = cause != "交通事故人身损害赔偿" and responsibility_applies(cause) and responsibility_ratio <= 0.0
     client_share, client_bears_majority = client_share_of(responsibility_ratio, cause, role)
 
     return CaseProfile(
@@ -543,7 +693,16 @@ def build_profile(
         evidence_sources=sources,
         evidence_notes=notes + material_notes,
         extra={
+            "cause_review": cause_review,
             "unquantified_items": unquantified,
+            "amount_conflicts": {item: values for item, values in extract_amount_candidates(text, cause).items() if len(values) > 1},
+            # 提到了但系统没有计算规则的项目：必须在报告里显式告知
+            "unrecognized_claims": unrecognized,
+            # 「实际持有」与「只是提到过」必须分开记：
+            # available_evidence 是两者的并集，直接拿去写「已提交材料」会把
+            # 用户口头说过但压根没拿出来的票据也报成已提交——用户会白跑一趟。
+            "held_evidence": sorted(strong),
+            "mentioned_evidence": sorted(weak),
             "waived_evidence": sorted(
                 {name for name in (waived_evidence or []) if name in EVIDENCE_VOCAB}
             ),
@@ -555,7 +714,9 @@ def build_profile(
             # 该案由是否适用责任比例（消费维权、劳动争议不适用）
             "responsibility_applies": responsibility_applies(cause),
             "responsibility_basis": responsibility_basis,
+            "responsibility_review": responsibility_review,
             "claim_has_no_basis": claim_has_no_basis,
+            "fault_share_zero": responsibility_applies(cause) and responsibility_ratio <= 0.0,
             # 「我方承担多少」与「我方是不是主要责任方」：结论先讲哪一头看这两个
             "client_share": client_share,
             "client_bears_majority": client_bears_majority,

@@ -55,7 +55,7 @@ class LawStore:
 
         hits: list[tuple[float, LegalProvision]] = []
         for item in self.provisions:
-            if not include_unverified and not item.verified:
+            if not include_unverified and (not item.verified or item.timeliness != "现行有效"):
                 continue
             if domain is not None and item.domain != domain:
                 continue
@@ -126,16 +126,25 @@ class CaseStore:
                 official = []
         cases = [case_from_dict(item) for item in raw]
         # 实证层：人工对照判决原文核验过的真实案例（带金额），优先级最高；
-        # 只有 verification="human_verified" 的记录才允许进入
-        if empirical_path is not None and Path(empirical_path).exists():
+        # 只有 verification="human_verified" 的记录才允许进入。
+        # empirical_path 支持传列表：内置库在前、用户核验库在后，同 case_id 以后者覆盖，
+        # 防止「用户在界面核验第一条时把内置实证整体遮蔽」。
+        paths = empirical_path if isinstance(empirical_path, (list, tuple)) else [empirical_path]
+        merged: dict[str, dict] = {}
+        for path in paths:
+            if path is None:
+                continue
             try:
                 from .real_cases import RealCaseStore
 
-                empirical = RealCaseStore.load(empirical_path)
-                for record in empirical.verified():
-                    cases.append(record.to_case_record())
+                empirical = RealCaseStore.load(path)
+                for record in empirical.records:
+                    merged[record.case_id] = record
             except (OSError, ValueError):
                 pass
+        for record in merged.values():
+            if record.verification == "human_verified":
+                cases.append(record.to_case_record())
         return cls(cases, official)
 
     def search_official(
@@ -241,11 +250,13 @@ class CitationVerifier:
         self.case_store = case_store
 
     def verify(self, citation: Citation) -> Citation:
+        if not isinstance(citation.quote, str) or not citation.quote.strip():
+            return self._reject(citation, "未提供实际引文，不能核验空文本")
         if citation.source_type == "law":
             provision = self.law_store.get(citation.source_id)
             if provision is None:
                 return self._reject(citation, "法条不存在于内置法条库")
-            if not provision.verified:
+            if not provision.verified or provision.timeliness != "现行有效":
                 citation.verified = False
                 citation.grade = "unverified"
                 citation.note = "该条文尚未核验，不得进入交付物"

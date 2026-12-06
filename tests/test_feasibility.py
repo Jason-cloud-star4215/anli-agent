@@ -27,7 +27,8 @@ class FeasibilityTest(unittest.TestCase):
         self.assertEqual(result.sample_size, 5)
         self.assertFalse(result.low_sample)
         self.assertEqual(result.case_median, 6000)
-        self.assertLessEqual(result.likely_high, 6600)
+        self.assertIsNone(result.likely_high)
+        self.assertFalse(result.prediction_calibrated)
         self.assertFalse(result.expectation_supported)
         self.assertTrue(any("上限" in reason for reason in result.gap_reasons))
 

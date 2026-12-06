@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import re
+import hashlib
+import os
 from dataclasses import asdict
 from datetime import date
 
@@ -33,7 +35,10 @@ from .evidence_chain import (
     render_requests,
 )
 from .item_assessment import STATUS_LABEL
-from .feasibility import build_assessment
+from .intake import review_responsibility
+from .reasoning import audit_profile, build_issues, render_issues
+from .insurance import render as render_insurance
+from .feasibility import build_assessment, MIN_SUFFICIENCY, MAX_BLOCKED_SHARE
 from .cross_exam import build_challenges, render_challenges
 from .judgment import render_judgment
 from .documents import render_document
@@ -43,7 +48,7 @@ from .published_cases import (
     case_from_dict,
     render_reference_lines,
 )
-from .standards import StandardsStore
+from .standards import PARAM_TO_KEY, StandardsStore
 from .models import (
     Artifact,
     CaseProfile,
@@ -63,10 +68,67 @@ from .scope import (
 )
 from .strategy import approx_range, build_strategies, format_range, render_summary
 from .tools import ToolCall, ToolRouter
-from .tools_builtin import build_default_registry, infer_case_date
+from .tools_builtin import build_default_registry
+from .citation_scan import (
+    GRADE_AUTHORITATIVE,
+    GRADE_MISMATCH,
+    GRADE_NOT_IN_LIB,
+    scan_text,
+    summarize as summarize_scanned,
+)
 
 # 转人工时先给「事实与数字」，行动方案与文书草稿要等用户确认风险之后再给
+def _human_release_checklist(profile) -> list[str]:
+    """转人工时写清楚「补什么才能继续」。
+
+    没有这张清单，转人工在用户眼里就等于「功能坏了」。
+    借鉴 12348 的兜底分流：拒绝是分流，不是赶客。
+    """
+
+    items: list[str] = []
+    missing = [item for item in (profile.missing_evidence or []) if item]
+    if missing:
+        items.append("补齐以下证据材料后，可重新分析：" + "、".join(missing[:6]))
+    for name, info in (profile.blocked_items or {}).items():
+        gap = "、".join(info.get("missing") or [])
+        if gap:
+            items.append(f"{name}缺：{gap}")
+    if not profile.region:
+        items.append("补充事故发生地（赔偿标准按省份与年度查表，缺地区无法确定标准）")
+    if not items:
+        items.append("本页风险提示需人工确认；确认后可在页面继续查看完整方案")
+    return items
+
+# 转人工时先给「事实与数字」，行动方案与文书草稿要等用户确认风险之后再给
+
+def _render_evidence_split(profile) -> str:
+    """把「实际持有」与「只是口头提过」分开写。
+
+    available_evidence 是两者并集——用户说「护理费票据还没找到」也算「提到过」。
+    直接写成「已提交材料」会把用户没交的东西报成已交，用户照着单子去买票、
+    或者据此以为不用再去补，是实打实的误导。
+    """
+
+    extra = profile.extra or {}
+    held = list(extra.get("held_evidence") or [])
+    if not held:
+        # 兜底：旧结构没有这两个字段时，退回原口径，但标注为「已提及」
+        names = "、".join(profile.available_evidence) or "无"
+        return f"已提及材料（未区分是否实际持有）：{names}"
+
+    mentioned = [
+        name
+        for name in (extra.get("mentioned_evidence") or [])
+        if name not in held
+    ]
+    lines = [f"实际持有：{'、'.join(held) or '无'}"]
+    if mentioned:
+        lines.append(f"仅口头提及、尚未拿到：{'、'.join(mentioned)}")
+    return "；".join(lines)
+
 SAFE_ARTIFACT_KINDS = {
+    # 「你提到但本次未纳入计算的项目」也必须给：暂停交付时最需要告知。
+    "unrecognized",
     "summary",
     "feasibility",
     "evidence",
@@ -125,7 +187,6 @@ class Orchestrator:
             (llm is not None) if llm_configured is None else bool(llm_configured)
         )
 
-    # ------------------------------------------------------------------ 对外入口
     def run(
         self,
         task_id: str,
@@ -178,6 +239,19 @@ class Orchestrator:
                 )
                 return record
 
+            cause_review = profile.extra.get('cause_review') or {}
+            if cause_review.get('status') == 'needs_confirmation':
+                message = cause_review['basis'] + '\n\n' + '\n'.join(
+                    '· ' + c['cause'] + '（匹配线索：' + '、'.join(c['keywords']) + '）'
+                    for c in cause_review.get('candidates', []))
+                record.extra['summary'] = message
+                record.artifacts = [Artifact(kind='need_info', title='先确认纠纷类型', body=message)]
+                self._stage(record, TaskState.NEEDS_INFO)
+                self._snapshot_llm_usage(record)
+                self._emit_llm_state_on_stop(task_id, '纠纷类型需要确认')
+                self.bus.emit('task_completed', task_id, {'artifacts':len(record.artifacts)})
+                return record
+
             # 认不出案由或算不出金额时，不硬跑，直接要求补充信息
             if profile.cause == "一般民事纠纷" and not profile.claim_items:
                 message = (
@@ -196,6 +270,20 @@ class Orchestrator:
                 self.bus.emit(
                     "task_completed", task_id, {"artifacts": len(record.artifacts)}
                 )
+                return record
+
+            audit_profile(profile)
+            conflicts = profile.extra.get("amount_conflicts") or {}
+            if conflicts:
+                message = "同一项目出现多个金额，先确认金额口径，暂不生成赔付结论。\n\n"
+                message += "\n".join(f"· {name}：" + " / ".join(f"{v:g} 元" for v in values) for name, values in conflicts.items())
+                message += "\n\n请区分单张票据、合计、已赔付与本次主张；可修改案情，或以【金额澄清】写明每个项目本次采用的金额。"
+                record.extra["summary"] = message
+                record.artifacts = [Artifact(kind="need_info", title="先确认金额事实", body=message)]
+                self._stage(record, TaskState.NEEDS_INFO)
+                self._snapshot_llm_usage(record)
+                self._emit_llm_state_on_stop(task_id, "金额口径需要确认")
+                self.bus.emit("task_completed", task_id, {"artifacts": 1})
                 return record
 
             # 只有「一项金额都没写出来」才回去要金额（例如模板只填了下划线没填数字）。
@@ -227,6 +315,26 @@ class Orchestrator:
                 )
                 return record
 
+            review = review_responsibility(profile.description or profile.summary, profile.cause, role)
+            if profile.extra.get('responsibility_conflicts'):
+                review = profile.extra['responsibility_review']
+            insurance = profile.extra.get('insurance', {})
+            if profile.cause == "交通事故人身损害赔偿" and review["ratio"] == 0 and insurance.get('status') != 'scenario':
+                review = dict(review, status="insurance_pending", basis="描述中的零过错不能直接推定零赔偿；保险赔付路径和交通主体类别尚待核对", questions=insurance.get('questions') or ['请核对保险参数与交通主体。'])
+            profile.extra["responsibility_review"] = review
+            if profile.cause == "交通事故人身损害赔偿" and review["status"] in ("unknown", "unclear", "conflict", "complex", "insurance_pending"):
+                message = ("先核对保险与交通主体，暂不判断赔付金额。" if review["status"] == "insurance_pending" else "责任尚待确认，暂不计算赔付金额。") + "\n\n" + review["basis"]
+                if review["snippets"]:
+                    message += "\n\n需要核对的原话：\n" + "\n".join("· " + s for s in review["snippets"])
+                message += "\n\n" + "\n".join(review["questions"])
+                record.extra["summary"] = message
+                record.artifacts = [Artifact(kind="need_info", title="先确认责任事实", body=message)]
+                self._stage(record, TaskState.NEEDS_INFO)
+                self._snapshot_llm_usage(record)
+                self._emit_llm_state_on_stop(task_id, "责任事实需要确认")
+                self.bus.emit("task_completed", task_id, {"artifacts": len(record.artifacts)})
+                return record
+
             # 检索词由模型参与规划：越界词丢弃、规则词兜底，决策推给前端并留痕
             research_decision = plan_research(profile, llm=self.llm)
             self._record_decision(record, task_id, research_decision)
@@ -237,6 +345,11 @@ class Orchestrator:
             )
             # 引用核验只做一次：同一批核验结果既供挑刺审查判断，也直接进交付物
             record.citations = self._verify_all(research.citations, task_id)
+            record.extra['issues'] = build_issues(profile, record.citations, self.law_store)
+            from .external_sources import ExternalSources
+            from .paths import user_root
+            external = ExternalSources(user_root())
+            record.extra['external_results'] = external.search(profile.cause+' '+' '.join(profile.disputed_points[:2])) if os.environ.get('ANLI_DISABLE_WEB') != '1' else []
             # 官方库核对结果留档：红队审查与交付物都要用
             law_sources = research.payload.get("law_sources") or []
             record.extra["law_sources"] = [asdict(item) for item in law_sources]
@@ -254,10 +367,14 @@ class Orchestrator:
                 expectation=expectation,
             )
             context.extra["blocked"] = blocked
+            context.extra['issues'] = record.extra['issues']
 
             self._stage(record, TaskState.DEBATING)
             debate = self._run_debate(context)
             record.agent_results.extend(debate)
+            from .issue_debate import reconcile
+            record.extra['issue_debate'] = reconcile(record.extra['issues'], debate)
+            context.extra['opponent_arguments'] = {r.agent: {'summary':r.summary, 'bullets':r.bullets, 'issue_positions':r.payload.get('issue_positions', [])} for r in debate}
 
             self._stage(record, TaskState.CRITIQUING)
             cases = list(research.payload.get("cases", [])) or self.case_store.search_similar(
@@ -314,7 +431,9 @@ class Orchestrator:
                 ).run(context)
                 record.agent_results.append(revision)
                 changes = revision.payload.get("changes") or []
-                self._apply_changes(findings, changes)
+                self._apply_changes(findings, changes, debate, context)
+                context.extra['applied_revisions'] = [c for c in changes if c.get('applied') and c.get('verified')]
+                context.extra['opponent_arguments'] = {r.agent: {'summary':r.summary, 'bullets':r.bullets, 'issue_positions':r.payload.get('issue_positions', [])} for r in debate}
                 revisions.append(
                     {
                         "round": round_no,
@@ -326,6 +445,8 @@ class Orchestrator:
 
                 rebuttal = self._run_rebuttal(context, record)
                 record.agent_results.append(rebuttal)
+                record.extra['issue_debate'] = reconcile(record.extra['issues'], [*debate, rebuttal])
+                context.extra['opponent_arguments'][rebuttal.agent] = {'summary':rebuttal.summary, 'bullets':rebuttal.bullets, 'issue_positions':rebuttal.payload.get('issue_positions', [])}
 
                 more, redteam_round = self._run_critique(
                     context, record, cases, legal_cap, round_no=round_no
@@ -345,6 +466,9 @@ class Orchestrator:
             record.assessment = build_assessment(
                 expectation=expectation,
                 legal_cap=legal_cap,
+                amount_override=insurance.get('outstanding') if insurance.get('status') == 'scenario' else None,
+                force_provisional=(profile.cause == '交通事故人身损害赔偿' and insurance.get('status') != 'scenario') or profile.cause == '消费维权',
+                pending_reason='退款依据与欺诈要件尚待核对；订单价款仅为条件计算基数，不能直接认定应退款' if profile.cause == '消费维权' else '',
                 cases=cases,
                 responsibility_ratio=profile.responsibility_ratio,
                 region=profile.region,
@@ -366,7 +490,7 @@ class Orchestrator:
                     for item, info in blocked.items()
                 ],
                 uplift_paths=[
-                    f"补齐{'、'.join(info.get('missing') or [])}可提高约 {float(info.get('amount') or 0):.0f} 元"
+                    f"{'、'.join(info.get('missing') or []) or '事实与计算条件'}对应待核请求约 {float(info.get('amount') or 0):.0f} 元；补齐不保证请求成立"
                     for info in blocked.values()
                 ] + list(profile.evidence_notes),
             )
@@ -376,13 +500,12 @@ class Orchestrator:
                     tool="calc_limitation",
                     arguments={
                         "case_type": profile.cause,
-                        "start_date": infer_case_date(profile.description),
+                        "description": profile.description,
                     },
                 ),
             )
-            limitation_days = (
-                date.fromisoformat(limitation["deadline"]) - date.today()
-            ).days
+            limitation_days = limitation.get("remaining_days")
+            record.extra["limitation"] = limitation
             strategies = build_strategies(
                 profile,
                 record.assessment,
@@ -413,6 +536,13 @@ class Orchestrator:
                     )
             record.extra["strategies"] = strategies
             record.extra["summary"] = summary
+            if insurance:
+                record.extra['summary'] = summary + '\n\n' + render_insurance(insurance)
+            fraud = profile.extra.get('fraud_review')
+            if fraud:
+                record.extra['summary'] += '\n\n' + fraud['notice']
+                if fraud['conditional_punitive'] is not None:
+                    record.extra['summary'] += f"\n若欺诈要件成立，增加赔偿情景为 {fraud['conditional_punitive']:g} 元，未计入当前材料估算；退款另核。"
             record.extra["evidence_sufficiency"] = evidence_sufficiency(profile)
             if requests:
                 record.extra["evidence_request"] = [asdict(item) for item in requests]
@@ -444,6 +574,11 @@ class Orchestrator:
                 requests,
                 action_decision=action_decision,
             )
+            record.artifacts.append(Artifact(kind='issues', title='逐项事实与适用条件', body=render_issues(record.extra['issues'])))
+            if insurance:
+                record.artifacts.append(Artifact(kind='insurance', title='保险分层计算与条件', body=render_insurance(insurance)))
+            if record.extra.get('external_results'):
+                record.artifacts.append(Artifact(kind='external', title='外部数据库检索留痕（待回源核对）', body='\n\n'.join(r['provider']+'：'+r['notice']+'\n'+r.get('text', '') for r in record.extra['external_results'])))
 
             # 转人工闸门：金额重大、时效临近、涉人身安全时，
             # 先只交付事实与数字，行动方案与文书草稿等用户确认风险后再给
@@ -465,7 +600,9 @@ class Orchestrator:
                     Artifact(
                         kind="human_review",
                         title="需要人工介入（已暂停交付）",
-                        body=human_review_artifact(risk_reasons),
+                        body=human_review_artifact(
+                            risk_reasons, next_steps=_human_release_checklist(profile)
+                        ),
                     ),
                 )
                 record.artifacts = kept
@@ -525,6 +662,7 @@ class Orchestrator:
             budget=self.budget,
             llm=self.llm,
         ).run(context)
+        context.extra['opponent_arguments'] = {claimant.agent: {'summary':claimant.summary, 'bullets':claimant.bullets, 'issue_positions':claimant.payload.get('issue_positions', [])}}
         defendant = AdvocacyAgent(
             Role.DEFENDANT,
             router=self.router,
@@ -587,25 +725,47 @@ class Orchestrator:
     ) -> list[CriticFinding]:
         """按描述去重：保留上一轮已标记的处理结果，只追加新问题。"""
 
-        seen = {item.detail for item in existing}
-        return list(existing) + [
-            item for item in incoming if item.detail not in seen
-        ]
+        indexed = {item.detail: item for item in existing}
+        for item in incoming:
+            if item.detail in indexed:
+                indexed[item.detail].resolved = False
+            else:
+                indexed[item.detail] = item
+        return list(indexed.values())
 
     @staticmethod
     def _apply_changes(
-        findings: list[CriticFinding], changes: list[dict]
+        findings: list[CriticFinding], changes: list[dict], debate=None, context=None
     ) -> None:
         """把修订说明里的「已修订」落到对应的问题上，避免假迭代。"""
 
-        fixed_categories = {
-            str(item.get("category") or "")
-            for item in changes
-            if str(item.get("action")) == "fixed"
-        }
-        for finding in findings:
-            if finding.category in fixed_categories:
-                finding.resolved = True
+        # 修订智能体没有改动事实、证据或计算结果。其 fixed 只是文字提案，
+        # 不允许拿自报的状态关闭问题，亦不按类别连带关闭多个问题。
+        for change in changes:
+            if change.get('action') == 'fixed':
+                change['applied'] = False
+                change['verified'] = False
+                change.pop('edits', None)
+                target = change.get('target')
+                matches = [f for f in findings if f.category == change.get('category') and not f.resolved and (not target or f.finding_id == target)]
+                category = change.get('category')
+                if len(matches) == 1 and debate and context and category == '诉求超过当前已覆盖估算':
+                    replacement = '【金额口径修订】用户诉求与当前已覆盖计算情景分别列示；差额不自动代表请求无依据，不能将局部估算、少量或演示样本当谈判底线。先核对遗漏项目、保险及证据。'
+                    for position in debate:
+                        old = list(position.bullets)
+                        position.bullets = [b for b in old if '谈判锚点' not in b and '和解区间' not in b and not b.startswith('【金额口径修订】')] + [replacement]
+                        if position.bullets != old:
+                            change['applied'] = True
+                            change['verified'] = True
+                            change['target'] = matches[0].finding_id
+                            change.setdefault('edits', []).append({'agent':position.agent, 'before':old, 'after':list(position.bullets)})
+                    if change.get('applied'):
+                        change['detail'] = '已实际改写双方金额与谈判论述；金额差异与事实缺口仍保留，未宣称问题消失。'
+                        continue
+                change['proposed_action'] = 'fixed'
+                change['action'] = 'kept'
+                change['verified'] = False
+                change['detail'] = str(change.get('detail', '')) + '；这是修订说明，未验证消除该问题，保留待核对。'
 
     def _run_critique(self, context, record, cases, legal_cap, round_no: int = 1):
         self.budget.spend_critic_round()
@@ -682,13 +842,14 @@ class Orchestrator:
                 )
             )
 
-        if context.expectation > legal_cap:
-            capped = legal_cap * profile.responsibility_ratio
+        insurance = profile.extra.get('insurance', {})
+        capped = insurance.get('outstanding') if insurance.get('status') == 'scenario' else legal_cap * profile.responsibility_ratio
+        if context.expectation > capped and not (profile.extra.get("unrecognized_claims") or profile.extra.get("unquantified_items")):
             findings.append(
                 CriticFinding(
-                    category="诉求超出法定上限",
+                    category="诉求超过当前已覆盖估算",
                     severity=Severity.MEDIUM,
-                    detail=f"期望 {context.expectation:.0f} 元高于按现有证据和责任比例计算的上限 {capped:.0f} 元",
+                    detail=f"期望 {context.expectation:.0f} 元高于已覆盖项目按现有材料与责任参数估算的 {capped:.0f} 元；不代表法定上限或最终裁判金额",
                     basis="按现有证据可支持的赔偿项目合计，再乘以责任比例",
                 )
             )
@@ -709,7 +870,7 @@ class Orchestrator:
                 tool="calc_limitation",
                 arguments={
                     "case_type": profile.cause,
-                    "start_date": infer_case_date(profile.description),
+                    "description": profile.description,
                 },
             ),
         )
@@ -717,7 +878,7 @@ class Orchestrator:
             CriticFinding(
                 category="时效提示",
                 severity=Severity.LOW,
-                detail=f"适用{limitation['rule']}，{limitation['note']}，预计截止 {limitation['deadline']}",
+                detail=f"适用{limitation['rule']}；{limitation['note']}",
                 basis="内置时效计算工具",
             )
         )
@@ -872,6 +1033,32 @@ class Orchestrator:
         verified = [c for c in record.citations if c.verified]
         artifacts: list[Artifact] = []
 
+        def review_model_text(text) -> str:
+            """Model article mentions stay out of conclusions until content is verified."""
+            text = str(text or "")
+            timing = record.extra.get("limitation") or {}
+            if timing and text == f"适用{timing.get('rule')}；{timing.get('note')}":
+                return text  # Deterministic tool output, not a model legal assertion.
+            if scan_text(text, self.law_store):
+                return "该段法条观点待人工核验，未作为结论依据；条号检查见「法条与类案依据」。"
+            return text
+
+        # 汇集**模型自由撰写**的全部文本：论证要点、策略、评估、风险提示。
+        # 检索链路的引用由 CitationVerifier 管（但它验的是自洽性），
+        # 而模型在正文里提到的法条从不进 citations 列表——这一段此前完全没有核验。
+        model_texts: list[str] = []
+        for result in getattr(record, "agent_results", []) or []:
+            if getattr(result, "summary", ""):
+                model_texts.append(str(result.summary))
+            model_texts.extend(str(line) for line in (getattr(result, "bullets", []) or []))
+        for item in findings or []:
+            detail = getattr(item, "detail", "")
+            basis = getattr(item, "basis", "")
+            if detail:
+                model_texts.append(str(detail))
+            if basis:
+                model_texts.append(str(basis))
+
         artifacts.append(
             Artifact(
                 kind="summary",
@@ -891,7 +1078,15 @@ class Orchestrator:
 
         strategy_lines = []
         for index, item in enumerate(strategies, start=1):
-            materials = f"｜需要：{'、'.join(item.materials)}" if item.materials else ""
+            from_opponent = record.role == Role.DEFENDANT
+            if item.materials:
+                # 被告视角下，质证类策略的 materials 是「要向对方调取的东西」，
+                # 写「需要：误工证明与流水」会被读成「你自己要交这份材料」——
+                # 方向正好反了，而这正是责任方向识别一直在防的那类错误。
+                label = "向对方调取" if from_opponent else "需要"
+                materials = f"｜{label}：{'、'.join(item.materials)}"
+            else:
+                materials = ""
             strategy_lines.append(
                 f"{index}. [{item.priority}] {item.action}\n"
                 f"   理由：{item.reason}\n"
@@ -926,7 +1121,7 @@ class Orchestrator:
         def bullets_of(result) -> list[str]:
             if not result or not result.bullets:
                 return ["· 暂无"]
-            return [f"· {line}" for line in result.bullets]
+            return [f"· {review_model_text(line)}" for line in result.bullets]
 
         claimant = next((r for r in debate if r.agent == Role.CLAIMANT.value), None)
         defendant = next((r for r in debate if r.agent == Role.DEFENDANT.value), None)
@@ -964,6 +1159,32 @@ class Orchestrator:
             Artifact(kind="stance", title=stance_title, body=stance_body)
         )
 
+        # ---- 用户提到、但本系统没有计算规则的项目：必须让用户看见 ----
+        # 静默丢弃是法律 AI 最危险的失败模式：报告看起来完全正常，
+        # 却漏掉了用户专门来说的那件事，用户会以为系统算过了。
+        unrecognized = list(profile.extra.get("unrecognized_claims") or [])
+        unrecognized_lines: list[str] = []
+        if unrecognized:
+            unrecognized_lines = [
+                f"你在描述中提到了以下项目，但**本系统当前没有对应的计算规则**，"
+                f"因此它们没有出现在上方的金额计算与区间中：{'、'.join(unrecognized)}。",
+                "这不是遗漏：与其给一个我们算不准的数字，不如明说算不了。",
+                "这类项目通常需要额外的证据与法律判断（例如伤残鉴定、精神损害的",
+                "因果关系与主观过错认定），建议咨询执业律师；部分项目可通过补充材料后重新分析。",
+            ]
+        else:
+            unrecognized_lines = [
+                "你描述中提及的赔偿项目均已纳入上方计算；如有遗漏，请在补充细节中说明。"
+            ]
+
+        artifacts.append(
+            Artifact(
+                kind="unrecognized",
+                title="你提到但本次未纳入计算的项目",
+                body="\n".join(unrecognized_lines),
+            )
+        )
+
         # 结构化质证：逐条落到「项目+证据+异议类型+金额+成立后果」，按身份给不同打法
         challenges = build_challenges(profile)
         record.extra["challenges"] = [item.to_dict() for item in challenges]
@@ -995,7 +1216,7 @@ class Orchestrator:
                             if (profile.extra or {}).get("responsibility_applies", True)
                             else "责任比例：不适用（该案由不按责任比例分摊，按 100% 计）"
                         ),
-                        f"已提交材料：{'、'.join(profile.available_evidence) or '无'}",
+                        _render_evidence_split(profile),
                         "时间线：" + ("；".join(profile.timeline) or "未从描述中识别"),
                     ]
                 ),
@@ -1010,10 +1231,12 @@ class Orchestrator:
             labels = {
                 Role.DEFENDANT: ("对方主张", "可能被支持的金额", "你的合理赔付预期"),
                 Role.JUDGE: ("本案标的", "按现有证据可支持", "合理裁判区间"),
-                Role.CLAIMANT: ("你的期望", "按现有证据可支持", "最可能落点"),
+                Role.CLAIMANT: ("你的期望", "逐项材料条件计算", "个案预测状态"),
             }[record.role]
             if assessment.provisional:
                 feasible = "暂不下结论（待补证）"
+            elif assessment.has_synthetic or assessment.low_sample:
+                feasible = "类案不足以判断本案结果"
             else:
                 feasible = "可以支持" if assessment.expectation_supported else "与预期存在差距"
             region_line = (
@@ -1026,8 +1249,14 @@ class Orchestrator:
                 f"约 {assessment.blocked_amount:.0f} 元因缺证据未计入），"
                 "本次不给结论性的赔付数字，补齐证据后重新评估"
                 if assessment.provisional
-                else f"结论状态：证据充分度 {assessment.sufficiency:.0%}，可给出结论性估算"
+                else f"结论状态：证据充分度 {assessment.sufficiency:.0%}，仅列材料条件估算，成立条件仍待核"
             )
+            if assessment.calculation_pending:
+                evidence_pending = assessment.sufficiency < MIN_SUFFICIENCY or (
+                    assessment.claimed_amount > 0 and assessment.blocked_amount / assessment.claimed_amount >= MAX_BLOCKED_SHARE
+                )
+                prefix = '结论状态：证据不充分；' if evidence_pending else '结论状态：'
+                gate_line = prefix + (assessment.pending_reason + '；不输出最终赔付结论。' if assessment.pending_reason else f"保险条件尚未核对，材料充分度 {assessment.sufficiency:.0%}；只列未分层责任情景，不给最终赔付金额。")
             # 实证感知：非演示样本即人工核验的实证类案，亮 🟢；纯演示时维持原警告
             real_sample = assessment.sample_size - assessment.synthetic_sample_size
             if assessment.magnitude_mismatch:
@@ -1055,7 +1284,10 @@ class Orchestrator:
                     f"（中位数 {_fmt(assessment.case_median)} 元，样本 {assessment.sample_size} 件）"
                 )
             likely_text = approx_range(assessment.likely_low, assessment.likely_high)
-            if assessment.magnitude_mismatch:
+            if assessment.has_synthetic or assessment.low_sample:
+                cap_line = f"{labels[1]}：{'待补证；已计入项目' if assessment.provisional else '已覆盖项目估算'}约 {assessment.legal_cap:.0f} 元"
+                likely_line = f"{labels[2]}：{'暂不定' if assessment.provisional else '暂不提供'}（演示样本或可靠样本不足，统计区间不代表个案预测）"
+            elif assessment.magnitude_mismatch:
                 cap_line = f"{labels[1]}：约 {assessment.legal_cap:.0f} 元"
                 likely_line = (
                     f"{labels[2]}：暂不提供（现有样本与本案损失量级不匹配，"
@@ -1069,6 +1301,9 @@ class Orchestrator:
             else:
                 cap_line = f"{labels[1]}：约 {assessment.legal_cap:.0f} 元"
                 likely_line = f"{labels[2]}：{likely_text}"
+            if not assessment.prediction_calibrated:
+                likely_line = '个案预测：暂不提供；' + assessment.prediction_notice
+                feasible = '的总体可行性尚需逐项法律适用核验；不能用样本分布判定'
             artifacts.append(
                 Artifact(
                     kind="feasibility",
@@ -1099,11 +1334,13 @@ class Orchestrator:
                 kind="evidence",
                 title="证据清单与补强建议",
                 body="\n".join(
-                    ["已提交或提及的证据（括注是否已有材料）："]
+                    ["已上传或确认持有："]
                     + [
                         f"  - {item}（{profile.evidence_sources.get(item, '来源待确认')}）"
-                        for item in profile.available_evidence
+                        for item in profile.extra.get("held_evidence", [])
                     ]
+                    + ["仅提及，尚未确认持有："]
+                    + [f"  - {item}（待补材料）" for item in profile.extra.get("mentioned_evidence", [])]
                     + ["缺口："]
                     + [f"  - {item}（缺失，直接影响可支持金额）" for item in profile.missing_evidence]
                     + (["说明："] + [f"  - {note}" for note in profile.evidence_notes]
@@ -1133,6 +1370,55 @@ class Orchestrator:
                 )
             else:
                 law_source_lines.append(f"- 《{name}》：官方库未检索到，引用前需人工复核")
+
+        # ---- 模型自由文本里的法条引用：CitationVerifier 管不到的那一段 ----
+        # 检索链路的引用是代码构造的（source_id 来自检索结果），核验它等于
+        # 验证「我抄的和我自己存的是不是一样」。但模型在论证、策略、风险提示
+        # 里自由撰写的法条引用根本不进 citations 列表，此前无任何核验。
+        scanned_lines: list[str] = []
+        scanned_all: list = []
+        if model_texts:
+            scanned_all = scan_text("\n".join(model_texts), self.law_store)
+        if scanned_all:
+            unverifiable = [
+                item for item in scanned_all
+                if item.grade != GRADE_AUTHORITATIVE
+            ]
+            ok_count = sum(1 for item in scanned_all if item.grade == GRADE_AUTHORITATIVE)
+            scanned_lines.append(
+                f"本次分析中模型共提及法条 {len(scanned_all)} 处："
+                f"条号在内置现行条文中存在 {ok_count} 处（不等于引文或适用观点已核验），"
+                f"系统无法验证 {len(unverifiable)} 处。"
+            )
+            scanned_lines.append(
+                "核验范围说明：条号匹配不能证明模型观点正确；含法条提及的论证转入待核验记录，不作为结论依据。库外条文无法判断真伪，"
+                "请以国家法律法规数据库（flk.npc.gov.cn）为准。"
+            )
+            for item in scanned_all:
+                scanned_lines.append(f"  · {item.label} —— 【{item.grade_label}】{item.note}")
+        else:
+            scanned_lines.append("本次分析未出现需要单独核验的法条提及。")
+
+        # ---- 硬约束：依据非「现行有效」的条文不得进入交付物 ----
+        stale = [
+            p for p in getattr(self.law_store, "provisions", [])
+            if getattr(p, "timeliness", "") and p.timeliness != "现行有效"
+        ]
+        total_laws = len(getattr(self.law_store, "provisions", []) or [])
+        if stale:
+            stale_lines = [
+                f"内置法条库中有 {len(stale)} 条尚未完成时效核验，"
+                "系统已禁止它们作为结论依据，仅可在「需人工复核」时引用："
+            ]
+            for p in stale:
+                stale_lines.append(
+                    f"  · {p.law_name} {p.article}（时效：{p.timeliness}，"
+                    f"效力位阶：{p.effectiveness}）"
+                )
+        else:
+            stale_lines = [
+                f"内置法条库 {total_laws} 条已全部完成时效与效力位阶核验，无待核验依据。"
+            ]
 
         sample_lines: list[str] = []
         case_citations = [item for item in verified if item.source_type == "case"]
@@ -1207,6 +1493,8 @@ class Orchestrator:
                     + ["", "官方真实案例参照（最高人民法院指导性案例缓存）："] + official_lines
                     + published_block
                     + ([""] + sample_lines if sample_lines else [])
+                    + (["", "模型提及的法条及其核验状态："] + scanned_lines)
+                    + (["", "依据时效核验："] + stale_lines)
                     + (
                         ["", "检索决策留痕："]
                         + self._decision_lines(record, "research_keywords")
@@ -1219,12 +1507,12 @@ class Orchestrator:
 
         findings_list = profile.item_findings or []
         if findings_list:
-            calc_lines = ["逐项认定结果（按法院的认定逻辑，逐项判断能否支持、按什么标准算）：", ""]
+            calc_lines = ["逐项材料条件计算（原件、关联性、责任与法律适用仍须核对）：", ""]
             for index, item in enumerate(findings_list, start=1):
                 status = STATUS_LABEL.get(item.status, item.status)
                 if item.status == "supported":
                     calc_lines.append(
-                        f"{index}. {item.item}：主张 {item.claimed:.0f} 元 → 可以支持 "
+                        f"{index}. {item.item}：主张 {item.claimed:.0f} 元 → 待核计算基数 "
                         f"{item.counted:.0f} 元"
                     )
                 else:
@@ -1242,21 +1530,43 @@ class Orchestrator:
                         standard_desc = self.standards.describe_param(param, region=profile.region)
                         if standard_desc:
                             calc_lines.append(f"   标准参考：{standard_desc}")
+                        # 数据来源可查：给出完整来源链（数值/年度/地区/法律依据/数据出处）
+                        prov = self.standards.provenance(
+                            PARAM_TO_KEY.get(param, ""), region=profile.region
+                        )
+                        if prov:
+                            calc_lines.append(f"   数据来源（可核对）：{prov}")
+                            url = self.standards.source_url(
+                                PARAM_TO_KEY.get(param, ""), region=profile.region
+                            )
+                            if url:
+                                calc_lines.append(f"   官方/汇编出处：{url}")
                 if item.note:
                     calc_lines.append(f"   提示：{item.note}")
             counted = sum(item.counted for item in findings_list if item.status == "supported")
+            insurance_calc = profile.extra.get('insurance', {})
+            if insurance_calc.get('status') == 'scenario':
+                calculation_line = '以下损失合计仅为分层输入，不能整体乘过错比例。\n' + render_insurance(insurance_calc)
+            elif profile.cause == '消费维权':
+                calculation_line = '已列交易价款仅为退款基础金额；退款依据与欺诈要件另核，增加赔偿仅作成立后条件计算，不能将价款直接当应退款金额。'
+            else:
+                calculation_line = (f"再乘以责任比例 {profile.responsibility_ratio:.0%}，未分层责任情景约为 "
+                    f"{counted * profile.responsibility_ratio:,.0f} 元；交通事故仍需核对保险，不能作为最终赔付金额。"
+                    if profile.cause == '交通事故人身损害赔偿' else
+                    f"按当前计算口径，已覆盖项目估算 {assessment.legal_cap:,.0f} 元。")
             calc_lines += [
                 "",
-                f"合计可认定：约 {counted:.0f} 元",
-                f"再乘以责任比例 {profile.responsibility_ratio:.0%}，可支持金额约为 "
-                f"{counted * profile.responsibility_ratio:,.0f} 元"
-                "（与「诉求可行性评估」一节完全一致，可自行复算核对）。",
+                f"待核计算基数合计：约 {counted:.0f} 元",
+                calculation_line,
                 "",
                 "计算方式说明：",
-                "· 按逐项认定逻辑计算，有凭证的按凭证金额认定，不因证据不足而给主张金额打折；",
+                "· 逐项列出材料条件计算基数；持有凭证不等于请求成立，缺条件先待核，不按材料比例折算金额；",
                 "· 事实存在但缺凭证、且法律规定了计算标准的，按法定标准计算，并列出所需参数；",
-                "· 既无证据又无法定标准的项目，按不予支持处理（归零），而不是按比例折算；",
+                "· 缺材料、成立条件或参数的项目暂不计入，不表示已判定不予支持；",
                 "· 金额由确定性规则计算，不由大模型生成，保证可复现、可解释。",
+                "· 本节每一个引用到的标准数据都附有年度、地区、法律依据与数据出处，可逐项核对。",
+                "",
+                f"标准口径：{self.standards.region_coverage(profile.region)}",
                 "· 结论里的金额均为按现有材料估算的约数（已用「约」标注），"
                 "最终以证据和裁判认定为准。",
             ]
@@ -1273,7 +1583,7 @@ class Orchestrator:
                 kind="risk",
                 title="复核意见与风险清单",
                 body="\n".join(
-                    f"[{f.severity.value}] {f.category}：{f.detail}（依据：{f.basis}）"
+                    f"[{f.severity.value}] {f.category}：{review_model_text(f.detail)}（依据：{review_model_text(f.basis)}）"
                     + ("　→ 已修订" if f.resolved else "")
                     for f in findings
                 ),
@@ -1337,6 +1647,10 @@ class Orchestrator:
             )
         )
 
+        # Revision summaries and proposed actions can also contain model legal assertions.
+        for artifact in artifacts:
+            if artifact.kind in {"revision", "strategy", "actions"}:
+                artifact.body = "\n".join(review_model_text(line) for line in artifact.body.splitlines())
         return artifacts
 
 

@@ -65,14 +65,15 @@ class FullEvidenceSampleTest(unittest.TestCase):
     def test_flow_reaches_delivery_with_a_conclusive_interval(self):
         self.assertEqual(self.record.state, TaskState.DELIVERED)
         assessment = self.record.assessment
-        self.assertFalse(assessment.provisional)
+        self.assertTrue(assessment.provisional)
+        self.assertTrue(assessment.calculation_pending)
         self.assertIsNotNone(assessment.case_low)
-        self.assertIsNotNone(assessment.likely_high)
+        self.assertIsNone(assessment.likely_high)
         self.assertGreater(assessment.legal_cap, 0)
 
     def test_summary_gives_a_conclusion_not_a_pending_note(self):
         summary = self.body("summary")
-        self.assertIn("结论性估算", self.body("feasibility"))
+        self.assertIn('保险条件尚未核对', self.body('feasibility'))
         self.assertNotIn("先别急着算能拿多少", summary)
         self.assertNotIn("还有", summary.split("提醒：")[-1][:40] if "提醒：" in summary else "")
 
@@ -109,8 +110,8 @@ class SamplePairTest(unittest.TestCase):
             consumption_expectation,
             TaskState.NEEDS_EVIDENCE,
         ),
-        ("消费·证据充足", consumption_profile, consumption_expectation, TaskState.DELIVERED),
-        ("责任在我（对方无责）", at_fault_profile, at_fault_expectation, TaskState.DELIVERED),
+        ("消费·证据充足", consumption_profile, consumption_expectation, TaskState.NEEDS_EVIDENCE),
+        ("责任在我（对方无责）", at_fault_profile, at_fault_expectation, TaskState.NEEDS_INFO),
     ]
 
     @classmethod
@@ -147,16 +148,17 @@ class SamplePairTest(unittest.TestCase):
                 self.assertTrue(record.extra.get("evidence_request"), name)
                 self.assertTrue(self.body(record, "evidence_request"))
 
-    def test_at_fault_sample_is_delivered_with_the_honest_conclusion(self):
+    def test_at_fault_sample_requests_insurance_facts_without_zero_compensation(self):
         record = self.orchestrator.run(
             task_id="pair-at-fault",
             role=Role.CLAIMANT,
             profile=at_fault_profile(),
             expectation=at_fault_expectation(),
         )
-        summary = self.body(record, "summary")
-        self.assertIn("缺乏责任基础", summary)
-        self.assertFalse(record.extra.get("evidence_request"), "责任不成立就不该再要材料")
+        summary = self.body(record, "need_info")
+        self.assertIn("保险", summary)
+        self.assertIsNone(record.assessment)
+        self.assertFalse(any(a.kind == "document" for a in record.artifacts))
 
 
 if __name__ == "__main__":

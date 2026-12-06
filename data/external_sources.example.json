@@ -1,0 +1,7 @@
+[
+  {"name":"已授权法律数据库 MCP", "kind":"mcp", "enabled":false,
+   "endpoint":"https://supplier.example/mcp", "token_env":"ANLI_LEGAL_SOURCE_TOKEN",
+   "search_tool":"search_cases", "query_argument":"query"},
+  {"name":"已授权法律数据 API", "kind":"api", "enabled":false,
+   "endpoint":"https://supplier.example/api/search", "token_env":"ANLI_LEGAL_API_TOKEN"}
+]

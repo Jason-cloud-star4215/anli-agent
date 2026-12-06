@@ -6,9 +6,8 @@
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+from datetime import date
 
-from .material_text import extract_dates as _extract_full_dates
 from .retrieval_flk import LawSourceChecker
 from .published_cases import PublishedCaseStore
 from .stores import CaseStore, LawStore
@@ -20,35 +19,25 @@ LIMITATION_RULES: dict[str, tuple[float, str]] = {
     "劳动争议": (1.0, "劳动争议调解仲裁法第二十七条：仲裁时效一年"),
 }
 
-# 口语日期（「6月10号」「3月1日」）：不写年份，需按语境补
-_DATE_WITHOUT_YEAR = re.compile(r"(?:^|[^\d])(\d{1,2})\s*月\s*(\d{1,2})\s*[号日]")
-
 
 def infer_case_date(text: str, today: date | None = None) -> str | None:
-    """从案情原话推断事发日期（YYYY-MM-DD），抽不到返回 None。
-
-    带年份的日期直接用 material_text 的正则（取最早一条，最接近事发）；
-    口语日期（「6月10号」）没写年份：按当年补，若补完落在将来（晚于明天）
-    则年份退一年——10 月说「12月20号」通常指的是去年。
-    """
-
-    day = today or date.today()
-    full = _extract_full_dates(text or "")
-    if full:
-        return min(full)
-    match = _DATE_WITHOUT_YEAR.search(text or "")
-    if not match:
-        return None
-    try:
-        candidate = date(day.year, int(match.group(1)), int(match.group(2)))
-    except ValueError:
-        return None
-    if candidate > day + timedelta(days=1):
-        try:
-            candidate = date(day.year - 1, int(match.group(1)), int(match.group(2)))
-        except ValueError:
-            return None
-    return candidate.isoformat()
+    """只提取明确年份、与纠纷事件同句的日期；多个候选或口语年份不猜。"""
+    candidates = set()
+    event = re.compile(r"(?:发生|遭遇|出了).{0,6}事故|被[^，,。；;\n]{0,12}撞|撞了|撞伤|碰撞|相撞|追尾|车祸|侵害|受伤|发现.{0,8}(?:问题|翻新|损害)|拒绝退款|拒绝退货")
+    for clause in re.split(r"[，,。；;\n]", text or ""):
+        if not event.search(clause):
+            continue
+        # 假设、否定与非事发日期不能构成自动提取的参考起点。
+        if re.search(r"假如|假设|如果|倘若|是否|可能|并未|没有|未曾|不是|并非|没被|未被|未发生|不曾|购车|买车|购买|预约|预定|预计", clause):
+            continue
+        for match in re.finditer(r"(20\d{2})\s*[-年/.]\s*(\d{1,2})\s*[-月/.]\s*(\d{1,2})\s*日?", clause):
+            try:
+                value = date(*map(int, match.groups()))
+            except ValueError:
+                continue
+            if value <= (today or date.today()):
+                candidates.add(value.isoformat())
+    return next(iter(candidates)) if len(candidates) == 1 else None
 
 
 def build_default_registry(
@@ -122,8 +111,7 @@ def build_default_registry(
     registry.register(
         Tool(
             name="calc_limitation",
-            description="计算诉讼时效或仲裁时效：优先从案情中的事发日期起算，缺日期时如实标注按分析日估算",
-            # start_date 是可选参数：schema 只声明必填项，validate 不会把 None 拦下
+            description="按明确起算日期计算参考期限；日期或法律起点不明时提示核对，不猜截止日",
             schema={"case_type": str},
             handler=_calc_limitation,
         )
@@ -148,43 +136,42 @@ def build_default_registry(
 
 
 def _calc_limitation(
-    case_type: str, today: date | None = None, start_date: str | None = None
+    case_type: str, today: date | None = None, start_date: str | None = None,
+    description: str = "", start_confirmed: bool = False,
 ) -> dict:
-    """时效计算。起算点必须是事发日（权利受损之日），不能拿分析当天凑数——
-    2026-10-01 修复：此前一律按 `date.today()` 起算，主线案例（6月10号事故）
-    会算出 2029-09-30 的截止日，比正确值晚了约 3.5 个月。案情抽不到日期时
-    如实标注 assumed_start，并在提示里写明真实起算规则。"""
-
     years, rule = LIMITATION_RULES.get(case_type, (3.0, "普通诉讼时效三年"))
     day = today or date.today()
-
-    injury: date | None = None
-    if start_date:
-        try:
-            injury = date.fromisoformat(str(start_date)[:10])
-        except ValueError:
-            injury = None
-    assumed = injury is None
-    start = injury or day
-
-    # 按公历年推进（三年就是同月同日 +3 年），不用 365×3 凑数——
-    # 跨闰年时 365×3 会差一天，法律语义是日历年周期
+    candidate = start_date or infer_case_date(description, day)
+    start = None
     try:
-        deadline = start.replace(year=start.year + int(years))
-    except ValueError:  # 2月29日 → 平年无此日，落到 2月28日
-        deadline = start.replace(year=start.year + int(years), day=28)
-
-    if assumed:
-        note = "案情未提供事发日期，暂按分析当日估算；实际自你知道或应当知道权利受损之日起算"
+        if candidate:
+            start = date.fromisoformat(str(candidate))
+            if start > day:
+                start = None
+    except (ValueError, TypeError):
+        pass
+    deadline = None
+    if start:
+        try:
+            deadline = start.replace(year=start.year + int(years))
+        except ValueError:
+            deadline = start.replace(year=start.year + int(years), day=28)
+    confirmed = bool(start and start_date and start_confirmed)
+    if deadline:
+        note = (
+            f"以 {start.isoformat()} 为参考起点，参考期限 {deadline.isoformat()}；"
+            + ("已确认起算日期，仍须核对中止、中断等情形" if confirmed else "事件日期不等于已确认的法律起算点，请核对后使用")
+        )
     else:
-        note = f"自案发日 {injury.isoformat()} 起算；如有中止、中断或起算点争议，以法院认定为准"
-
+        note = "起算日期待确认，暂不计算截止日；请补充明确年份及知道权利受损、义务人的时间，并核对中止、中断等情形"
     return {
         "case_type": case_type,
         "rule": rule,
         "years": years,
-        "start_date": start.isoformat(),
-        "deadline": deadline.isoformat(),
-        "assumed_start": assumed,
+        "start_date": start.isoformat() if start else None,
+        "deadline": deadline.isoformat() if deadline else None,
+        "assumed_start": not confirmed,
+        "confirmed": confirmed,
+        "remaining_days": (deadline - day).days if deadline and confirmed else None,
         "note": note,
     }

@@ -35,14 +35,17 @@ class LawDomainTest(unittest.TestCase):
         self.assertIn("criminal", domains)
         self.assertIn("administrative", domains)
 
-    def test_administrative_provisions_are_not_citable_yet(self):
-        """行政法条正文没核验，就不许被引用（宁可少说，不编条号）。"""
+    def test_administrative_provisions_verified_but_still_domain_isolated(self):
+        """整条正文补齐后允许核验，但行政域不能进入默认民事检索。"""
 
         admin = [item for item in self.store.provisions if item.domain == "administrative"]
         self.assertTrue(admin)
-        self.assertTrue(all(not item.verified for item in admin))
+        self.assertTrue(all(item.verified for item in admin))
+        self.assertTrue(all(item.domain == 'administrative' for item in admin))
+        self.assertTrue(all(item.domain == 'civil' for item in self.store.search(['行政复议','行政处罚'], limit=30)))
         hits = self.store.search(["行政复议", "行政处罚"], limit=5, domain="administrative")
-        self.assertEqual(hits, [], "未核验的条文不能进入检索结果")
+        self.assertTrue(hits, "完成核验后应支持显式行政域检索")
+        self.assertTrue(all(item.domain == 'administrative' for item in hits))
 
     def test_administrative_provisions_never_reach_civil_search(self):
         hits = self.store.search(["行政复议", "行政处罚", "行政诉讼"], limit=10)

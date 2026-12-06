@@ -143,8 +143,8 @@ def render_challenges(
                 "补齐后可据此生成逐项攻防要点。"
             )
         return (
-            "逐项认定中所有项目都有材料支撑，对方没有明显的攻击空间；"
-            "仍建议保留全部凭证原件备查。"
+            "本轮未生成具体材料缺口质疑；仍需核对真实性、关联性、损失因果与相反材料。"
+            "材料齐备不等于对方没有抗辩，保留全部凭证原件备查。"
         )
     lines: list[str] = [_HEAD.get(role, _HEAD[Role.CLAIMANT]), ""]
     for index, challenge in enumerate(challenges, start=1):

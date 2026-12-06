@@ -12,6 +12,16 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 
 
 class FrontendTest(unittest.TestCase):
+    def test_real_rendering_functions_and_failed_render_does_not_report_success(self):
+        import shutil
+        import subprocess
+        node=shutil.which('node')
+        if not node: self.skipTest('Node未安装；此项需用浏览器实测补验')
+        tool=WEB.parent/'tools/verify_frontend.js'
+        result=subprocess.run([node,str(tool)],capture_output=True,text=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('"error_does_not_report_pass":true',result.stdout)
+
     @classmethod
     def setUpClass(cls):
         cls.html = (WEB / "index.html").read_text(encoding="utf-8")
@@ -101,19 +111,24 @@ class FrontendTest(unittest.TestCase):
         import sys
 
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-        from tools.build_web import CSS, LINK
+        from tools.build_web import CSS, render_source
 
         css = CSS.read_text(encoding="utf-8")
-        expected = self.src_html.replace(LINK, "<style>\n" + css + "\n</style>")
+        expected = render_source(self.src_html, css)
         self.assertEqual(
-            len(expected), len(self.html), "index.html 与源文件不同步，请运行 tools/build_web.py"
+            expected, self.html, "index.html 与源文件不同步，请运行 tools/build_web.py"
         )
 
-    def test_three_columns_scroll_independently(self):
-        """三栏各自滚动，页面本身不滚动。"""
+    def test_workbench_has_navigation_and_separate_task_views(self):
+        """填写区在主工作区，页面通过导航切换，避免三栏同时铺开。"""
 
-        self.assertEqual(self.html.count('class="col-12 col-lg-3 col-scroll"'), 2)
-        self.assertIn('class="col-12 col-lg-6 col-scroll"', self.html)
+        self.assertIn('id="mainContent"', self.html)
+        self.assertIn('id="formCard"', self.html)
+        self.assertIn('aria-label="案件工作台导航"', self.html)
+        for view in ["input", "overview", "evidence", "actions", "report", "sources"]:
+            self.assertIn(f'data-view="{view}"', self.html)
+        self.assertIn('panel.hidden = panel.getAttribute("data-view") !== view', self.html)
+        self.assertNotIn('class="col-12 col-lg-3 col-scroll"', self.html)
         self.assertIn("overflow-y: auto", self.html)
         self.assertIn("--header-h", self.html)
 
@@ -125,7 +140,7 @@ class FrontendTest(unittest.TestCase):
         raw = bat.read_bytes()
         non_ascii = [byte for byte in raw if byte > 127]
         self.assertEqual(non_ascii, [], "启动脚本包含非 ASCII 字符，cmd 会解析失败")
-        self.assertIn(b"anli.web", raw)
+        self.assertIn(b"tools\\launch.py", raw)
 
     def test_evidence_confirmation_widget(self):
         """补交证据要能勾选确认，而不是只靠文件名识别。"""

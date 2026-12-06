@@ -21,30 +21,36 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import re
 import sys
 import time
 import urllib.error
-import urllib.request
+import urllib.parse
+from html import unescape
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+try:
+    from tools.browser_fetch import HybridFetchClient
+except ModuleNotFoundError:
+    from browser_fetch import HybridFetchClient
+
+_CLIENT = HybridFetchClient(ROOT / "cache" / "official")
+atexit.register(_CLIENT.close)
+
 OUT = ROOT / "data" / "cases.official.json"
 BASE = "https://www.court.gov.cn"
 LIST_TEMPLATE = BASE + "/shenpan/gengduo/{page}.html"
-LAST_LIST_PAGE = 77  # 栏目首页页码，向下递减
+LAST_LIST_PAGE = 77  # 栏目编号；分页跟随页面上的下一页链接
 # 典型案例栏目（民事专题案例大多在这里：消费者权益、交通事故、劳动争议……）
 TYPICAL_LIST_TEMPLATE = BASE + "/zixun/gengduo/{page}.html"
 LAST_TYPICAL_PAGE = 104
 
 SOURCE_NAME = "最高人民法院官网·指导性案例"
 TYPICAL_SOURCE_NAME = "最高人民法院官网·典型案例"
-UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-)
 
 # 先排除的专属领域：这些案由的文本里常出现「机动车」等泛词，
 # 必须先判出去，否则反垄断案（机动车检测公司）会被误标成交通事故。
@@ -81,11 +87,8 @@ def excluded_from_library(text: str) -> bool:
 
 
 def fetch(url: str, timeout: int = 20) -> str:
-    request = urllib.request.Request(
-        url, headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9"}
-    )
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
-        return response.read().decode("utf-8", errors="ignore")
+    _CLIENT.timeout = timeout
+    return _CLIENT.text(url)
 
 
 MARK_OPEN = "@@S@@"
@@ -298,19 +301,49 @@ def parse_typical_page(url: str, html: str, fetched_at: str) -> list[dict]:
     return records
 
 
+def next_list_url(html: str, current: str) -> str | None:
+    """只跟随同站同栏目显式下一页链接，不猜页码。"""
+    parsed = urllib.parse.urlsplit(current)
+    stem = re.sub(r"(?:_\d+)?\.html$", "", parsed.path)
+    for attrs, label in re.findall(r"<a\b([^>]*)>(.*?)</a>", html, re.I | re.S):
+        if re.sub(r"\s+", "", re.sub(r"<[^>]*>", "", unescape(label))) != "下一页":
+            continue
+        match = re.search(r'''href\s*=\s*["']([^"']+)["']''', attrs, re.I)
+        if not match:
+            continue
+        target = urllib.parse.urljoin(current, unescape(match.group(1)))
+        dest = urllib.parse.urlsplit(target)
+        if dest.scheme in {"http", "https"} and dest.netloc == parsed.netloc and re.fullmatch(re.escape(stem) + r"(?:_\d+)?\.html", dest.path) and target != current:
+            return target
+    return None
+
+
+def list_pages(start: str, pages: int, delay: float):
+    current, visited = start, set()
+    for _ in range(pages):
+        if current in visited:
+            print(f"[warn] 下一页形成循环，停止 {current}")
+            break
+        visited.add(current)
+        try:
+            html = fetch(current)
+        except (urllib.error.URLError, OSError) as exc:
+            print(f"[warn] 列表页取回失败 {current} :: {exc}")
+            break
+        yield current, html
+        target = next_list_url(html, current)
+        if not target:
+            break
+        current = target
+        time.sleep(delay)
+
+
 def collect_typical_links(pages: int, delay: float) -> list[tuple[str, str]]:
     """典型案例栏目：只收「典型案例」类标题，跳过普通新闻。"""
 
     links: list[tuple[str, str]] = []
     seen: set[str] = set()
-    for offset in range(pages):
-        page = LAST_TYPICAL_PAGE - offset
-        url = TYPICAL_LIST_TEMPLATE.format(page=page)
-        try:
-            html = fetch(url)
-        except (urllib.error.URLError, OSError) as exc:
-            print(f"[warn] 典型案例列表取回失败 {url} :: {exc}")
-            continue
+    for url, html in list_pages(TYPICAL_LIST_TEMPLATE.format(page=LAST_TYPICAL_PAGE), pages, delay):
         items = re.findall(
             r'href="(/zixun/xiangqing/\d+\.html)"[^>]*>\s*([^<]{5,120})', html
         )
@@ -322,21 +355,13 @@ def collect_typical_links(pages: int, delay: float) -> list[tuple[str, str]]:
                 continue
             seen.add(full)
             links.append((full, title.strip()))
-        time.sleep(delay)
     return links
 
 
 def collect_links(pages: int, delay: float) -> list[tuple[str, str]]:
     links: list[tuple[str, str]] = []
     seen: set[str] = set()
-    for offset in range(pages):
-        page = LAST_LIST_PAGE - offset
-        url = LIST_TEMPLATE.format(page=page)
-        try:
-            html = fetch(url)
-        except (urllib.error.URLError, OSError) as exc:
-            print(f"[warn] 列表页取回失败 {url} :: {exc}")
-            continue
+    for url, html in list_pages(LIST_TEMPLATE.format(page=LAST_LIST_PAGE), pages, delay):
         items = re.findall(
             r'href="(/shenpan/xiangqing/\d+\.html)"[^>]*>\s*([^<]{5,120})', html
         )
@@ -353,7 +378,6 @@ def collect_links(pages: int, delay: float) -> list[tuple[str, str]]:
                 continue
             seen.add(full)
             links.append((full, title.strip()))
-        time.sleep(delay)
     return links
 
 

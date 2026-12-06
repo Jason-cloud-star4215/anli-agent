@@ -1,6 +1,7 @@
 """诉求可行性评估。
 
-把用户的主观期望，翻译成「法定上限 / 类案现实区间 / 最可能落点」三段式结论。
+区分用户期望、已覆盖项目材料估算、保险条件情景与类案统计。
+估算不等于法定上限；演示、小样本及条件未齐时不能预测个案结果。
 对应 PRD 第 5 节 P0 第 4 项与 BACKEND_STRUCTURE.md 第 5.5 节。
 """
 
@@ -61,6 +62,9 @@ def build_assessment(
     sufficiency: float = 1.0,
     blocked_amount: float = 0.0,
     claimed_amount: float = 0.0,
+    amount_override: float | None = None,
+    force_provisional: bool = False,
+    pending_reason: str = '',
 ) -> FeasibilityAssessment:
     """生成诉求可行性评估。
 
@@ -69,7 +73,7 @@ def build_assessment(
     - 本地区样本不够时，才退回全体样本，并在结论里说明混入了外省案例。
     """
 
-    cap = legal_cap * responsibility_ratio
+    cap = legal_cap * responsibility_ratio if amount_override is None else amount_override
 
     usable = [case for case in cases if case.total_amount > 0]
     # 量级闸门：本案量级优先取「按证据可支持金额」，无证据时退用索赔额；
@@ -115,6 +119,10 @@ def build_assessment(
         likely_low = min(low, cap) if cap else low
         likely_high = max(min(high, cap), likely_low)
 
+    # 样本量与个案预测校准是不同事项。当前没有验证过的预测模型，
+    # 即使样本超过最小展示量，也不能用四分位数截断生成个案落点。
+    likely_low, likely_high = None, None
+
     reasons = list(gap_reasons or [])
     if magnitude_mismatch:
         reasons.append(
@@ -136,15 +144,15 @@ def build_assessment(
             f"区间数据中有 {synthetic_sample_size} 件为演示数据，仅用于演示检索与计算流程"
         )
     blocked_share = (blocked_amount / claimed_amount) if claimed_amount > 0 else 0.0
-    provisional = sufficiency < MIN_SUFFICIENCY or blocked_share >= MAX_BLOCKED_SHARE
+    provisional = force_provisional or sufficiency < MIN_SUFFICIENCY or blocked_share >= MAX_BLOCKED_SHARE
     if provisional:
+        cause_note = (pending_reason or '保险信息尚未核对，只列责任参数情景，不能作为最终赔付金额') if force_provisional else f"证据充分度 {sufficiency:.0%}，约 {blocked_amount:.0f} 元因缺证据未计入；证据补齐前系统不给结论性的赔付数字"
         reasons.append(
-            f"证据充分度 {sufficiency:.0%}，约 {blocked_amount:.0f} 元因缺证据未计入；"
-            "证据补齐前系统不给结论性的赔付数字"
+            cause_note
         )
     if expectation > cap:
         reasons.append(
-            f"{expectation_label}超过按现有证据计算的法定上限 {_round(cap):,.0f} 元"
+            f"{expectation_label}超过已覆盖项目按现有材料估算的 {_round(cap):,.0f} 元；该估算不是法定上限"
         )
 
     return FeasibilityAssessment(
@@ -167,6 +175,8 @@ def build_assessment(
         blocked_amount=round(blocked_amount, 2),
         claimed_amount=round(claimed_amount, 2),
         provisional=provisional,
+        calculation_pending=force_provisional,
+        pending_reason=pending_reason,
         magnitude_mismatch=magnitude_mismatch,
         magnitude_excluded=magnitude_excluded,
         case_magnitude_label=case_magnitude_label,

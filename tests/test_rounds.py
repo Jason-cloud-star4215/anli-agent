@@ -97,10 +97,10 @@ class MultiRoundTest(unittest.TestCase):
         record, _ = run_task(car_accident_profile(), car_accident_expectation())
         details = [item.detail for item in record.findings]
         self.assertEqual(len(details), len(set(details)), "同一问题不能在多轮里重复计数")
-        self.assertTrue(
-            any(item.resolved for item in record.findings),
-            "修订说明里标为已修订的问题，要在复核清单里体现出来",
-        )
+        self.assertFalse(any(item.resolved for item in record.findings), '改写论述不能关闭事实缺口')
+        changes = [c for r in record.extra['revisions'] for c in r['changes'] if c.get('applied')]
+        self.assertTrue(changes, '须实际应用论述修订并保留前后变化')
+        self.assertTrue(all(c['edits'] and c['verified'] for c in changes))
 
     def test_budget_can_limit_to_one_round(self):
         record, events = run_task(

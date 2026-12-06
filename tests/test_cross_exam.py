@@ -62,7 +62,9 @@ class RenderTest(unittest.TestCase):
 
     def test_render_empty_list(self):
         text = render_challenges([], Role.CLAIMANT)
-        self.assertIn("没有明显的攻击空间", text)
+        self.assertNotIn("没有明显的攻击空间", text)
+        self.assertIn("相反材料", text)
+        self.assertIn("不等于", text)
 
     def test_render_contains_objection_label(self):
         challenges = build_challenges(car_accident_profile())

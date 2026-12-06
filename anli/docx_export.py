@@ -72,6 +72,9 @@ def build_docx(model: dict) -> bytes:
         pieces.append(_paragraph(f"{key}：{value}", size=META_SIZE))
     pieces.append(_paragraph(""))
     pieces.append(_paragraph(f"边界声明：{model.get('boundary', '')}", size=META_SIZE, after=240))
+    if model.get("provenance"):
+        pieces.append(_paragraph("本案处理说明", bold=True, color=BRAND))
+        pieces.extend(_body_paragraphs(model["provenance"]))
 
     for index, (title, body) in enumerate(model["sections"]):
         number = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十"]

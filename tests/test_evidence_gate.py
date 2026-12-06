@@ -86,7 +86,7 @@ class EvidenceGateTest(unittest.TestCase):
         )
         self.assertIn("结论状态：证据不充分", feasibility.body)
         self.assertIn("待补证", feasibility.body)
-        self.assertIn("暂不定", feasibility.body)
+        self.assertIn("个案预测：暂不提供", feasibility.body)
 
     def test_defendant_wording_is_about_opponent_burden(self):
         record = run_task(
@@ -113,11 +113,13 @@ class EvidenceGateTest(unittest.TestCase):
         )
         record = run_task(profile, car_accident_expectation(), task_id="gate-full")
         self.assertGreater(record.assessment.sufficiency, 0.7)
-        self.assertFalse(record.assessment.provisional)
+        self.assertTrue(record.assessment.provisional)
+        self.assertTrue(record.assessment.calculation_pending)
         feasibility = next(
             item for item in record.artifacts if item.kind == "feasibility"
         )
-        self.assertIn("可给出结论性估算", feasibility.body)
+        self.assertIn('保险条件尚未核对', feasibility.body)
+        self.assertNotIn('可给出结论性估算', feasibility.body)
 
     def test_consumer_case_never_says_responsibility_ratio(self):
         record = run_task(

@@ -6,11 +6,40 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
+import re
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from .models import TaskState
+from .redact import redact as _redact
+
+
+# 检查点最多留多少份。这个数字有两层用意：
+# 磁盘上 200 份 × 约 30KB ≈ 6MB，对单机工具完全够用；
+# 更重要的是它给「原始案情落盘」这件事封了个上限——
+# 隐私暴露的窗口应该是关着的，而不是只开不合。
+MAX_CHECKPOINTS = 200
+
+
+def _redact_deep(value: Any) -> Any:
+    """把 payload 里的每一处自由文本都打码，返回一份可安全落盘的新结构。
+
+    只管字符串、数字等原样透传；字典与列表逐层走一遍。
+    检查点里塞的是**整份前端视图 + 原始请求参数**：视图含完整报告全文
+    （报告有一节就叫「你的原话」），请求参数含案情描述与材料正文解析结果。
+    不打码就等于把当事人身份证号明文写在磁盘上。
+    """
+
+    if isinstance(value, str):
+        return _redact(value)
+    if isinstance(value, dict):
+        return {_redact(key) if isinstance(key, str) else key: _redact_deep(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_redact_deep(item) for item in value]
+    return value
 
 
 MAIN_CHAIN: list[TaskState] = [
@@ -106,24 +135,101 @@ class StateStore:
         self._memory: dict[str, dict[str, Any]] = {}
 
     def save(self, task_id: str, state: TaskState, payload: dict[str, Any]) -> None:
+        if not re.fullmatch(r"[\w-]{1,120}", task_id):
+            raise ValueError("非法任务号")
         record = {"task_id": task_id, "state": state.value, "payload": payload}
         self._memory[task_id] = record
+        self._trim_memory()
         if self.root is not None:
             self.root.mkdir(parents=True, exist_ok=True)
             path = self.root / f"{task_id}.json"
-            path.write_text(
-                json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
+            # **落盘的是打码版，内存里这份保持原话。**
+            # 这样运行中的流程完全不受影响（金额、姓名原样参与分析），
+            # 只有「服务重启后从检查点恢复」这条路读到的是脱敏文本——
+            # 用脱敏文本重跑不影响结论：身份证号、手机号、姓名不参与任何计算，
+            # 真正决定金额的日期、金额、过错认定都不在打码范围内。
+            #
+            # 先写 .tmp 再 os.replace：直接 write_text 是「截断 → 写入」两步，
+            # 并发的 load() 正好落在两步之间就会读到半截 JSON 直接解析失败。
+            # os.replace 在 Windows 与 POSIX 上都是原子的。
+            # 临时文件后缀用 .tmp，不会被下面 glob("*.json") 的清理误当成检查点。
+            descriptor, filename = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=self.root)
+            os.close(descriptor)
+            tmp = Path(filename)
+            tmp.write_text(
+                json.dumps(
+                    {
+                        "task_id": task_id,
+                        "state": state.value,
+                        "payload": _redact_deep(payload),
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
             )
+            from .atomic import replace
+            try:
+                replace(tmp, path)
+            finally:
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            self._trim_disk(keep=task_id)
+
+    def _trim_memory(self) -> None:
+        """内存副本也要有上限：cli.py 里 StateStore 是长驻的，不砍会一直涨。"""
+
+        while len(self._memory) > MAX_CHECKPOINTS:
+            self._memory.pop(next(iter(self._memory)), None)
+
+    def _trim_disk(self, keep: str) -> None:
+        """只留最新的 MAX_CHECKPOINTS 份检查点，刚写的这份永远不动。
+
+        没有上限时反复提交会一直往 state/ 里堆——每个文件都存着这次咨询的
+        原始案情与完整报告，既是磁盘增长，也是隐私暴露窗口只开不合。
+        按修改时间从旧到新删，清理失败绝不能连累任务本身，所以整段吞掉 OSError。
+        """
+
+        try:
+            limit = int(os.environ.get("ANLI_CHECKPOINT_LIMIT", "0"))
+        except ValueError:
+            return
+        if self.root is None or limit <= 0:
+            return
+        try:
+            files = sorted(
+                (item for item in self.root.glob("*.json") if item.is_file()),
+                key=lambda item: item.stat().st_mtime,
+            )
+            for index, item in enumerate(files):
+                if len(files) - index <= limit:
+                    break
+                if item.stem == keep:
+                    continue
+                item.unlink(missing_ok=True)
+                self._memory.pop(item.stem, None)
+        except OSError:
+            pass
 
     def load(self, task_id: str) -> dict[str, Any] | None:
+        if not re.fullmatch(r"[\w-]{1,120}", task_id):
+            return None
         if task_id in self._memory:
             return self._memory[task_id]
         if self.root is not None:
             path = self.root / f"{task_id}.json"
-            if path.exists():
+            try:
                 record = json.loads(path.read_text(encoding="utf-8"))
-                self._memory[task_id] = record
-                return record
+            except FileNotFoundError:
+                # 清理旧检查点时正好把这份删了：当成"没有"，不该让整个请求炸掉
+                return None
+            except (OSError, ValueError):
+                return None
+            self._memory[task_id] = record
+            self._trim_memory()
+            return record
         return None
 
 

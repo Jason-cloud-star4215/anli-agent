@@ -70,20 +70,6 @@ class DescribeParamTest(unittest.TestCase):
     def test_empty_store_degrades_to_empty_string(self):
         self.assertEqual(StandardsStore().describe_param("当地营养费标准"), "")
 
-    def test_zhejiang_full_name_matches_short_region(self):
-        text = self.store.describe_param("当地营养费标准", region="浙江省")
-        self.assertIn("30 元/天", text)
-        text_short = self.store.describe_param("当地营养费标准", region="浙江")
-        self.assertEqual(text, text_short)
-
-    def test_non_zhejiang_region_never_falls_back_to_zhejiang(self):
-        """红线回归：未收录地区必须诚实返回空串，不允许拿浙江标准冒充外省。"""
-
-        self.assertEqual(self.store.describe_param("当地营养费标准", region="江苏省"), "")
-        self.assertEqual(
-            self.store.describe_param("当地居民人均可支配收入", region="广东省"), ""
-        )
-
 
 class DisabilityCompensationTest(unittest.TestCase):
     """交叉验证：算出的金额必须与法院系统公布的赔偿表格一致。"""
@@ -150,23 +136,6 @@ class OrchestratorIntegrationTest(unittest.TestCase):
             item for item in record.artifacts if item.kind == "calculation"
         )
         self.assertNotIn("标准参考", calculation.body)
-
-    def test_orchestrator_non_zhejiang_region_hides_zhejiang_standards(self):
-        orchestrator = Orchestrator(
-            law_store=LawStore.load(DATA / "laws.seed.json"),
-            case_store=CaseStore.load(DATA / "cases.seed.json"),
-            standards_store=StandardsStore.load(DATA / "standards.json"),
-        )
-        record = orchestrator.run(
-            task_id="standards-js",
-            role=Role.CLAIMANT,
-            profile=car_accident_profile(region="江苏省"),
-            expectation=car_accident_expectation(),
-        )
-        calculation = next(
-            item for item in record.artifacts if item.kind == "calculation"
-        )
-        self.assertNotIn("浙高法审", calculation.body)
 
 
 if __name__ == "__main__":

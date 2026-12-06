@@ -54,10 +54,10 @@ class DirectionTest(unittest.TestCase):
         ratio, _ = parse_responsibility_detail("我要求对方承担全部责任。", "", "claimant")
         self.assertEqual(ratio, 1.0)
 
-    def test_no_responsibility_words_keeps_legacy_default(self):
+    def test_missing_responsibility_is_explicitly_pending(self):
         ratio, reason = parse_responsibility_detail("我们发生了交通事故。", "", "claimant")
         self.assertEqual(ratio, 1.0)
-        self.assertEqual(reason, "")
+        self.assertIn("不能默认", reason)
 
     def test_non_liability_causes_ignore_the_ratio(self):
         ratio, reason = parse_responsibility_detail("商家欺诈", "消费维权", "claimant")
@@ -86,7 +86,8 @@ class NegationVariantsTest(unittest.TestCase):
             with self.subTest(text=text):
                 profile = build_profile(text, ["事故认定书"], "浙江省", role="defendant")
                 self.assertEqual(profile.responsibility_ratio, 0.0, text)
-                self.assertTrue(profile.extra["claim_has_no_basis"], text)
+                self.assertTrue(profile.extra["fault_share_zero"], text)
+                self.assertFalse(profile.extra["claim_has_no_basis"], text)
 
     def test_claimant_negation_puts_liability_on_the_other_side(self):
         for text in self.VARIANTS:
@@ -100,7 +101,8 @@ class NegationVariantsTest(unittest.TestCase):
             "交警认定对方不应承担责任。", ["事故认定书"], "浙江省", role="claimant"
         )
         self.assertEqual(profile.responsibility_ratio, 0.0)
-        self.assertTrue(profile.extra["claim_has_no_basis"])
+        self.assertTrue(profile.extra["fault_share_zero"])
+        self.assertFalse(profile.extra["claim_has_no_basis"])
 
 
 class NoBasisFlagTest(unittest.TestCase):
@@ -111,7 +113,8 @@ class NoBasisFlagTest(unittest.TestCase):
             role="claimant",
         )
         self.assertEqual(profile.responsibility_ratio, 0.0)
-        self.assertTrue(profile.extra["claim_has_no_basis"])
+        self.assertTrue(profile.extra["fault_share_zero"])
+        self.assertFalse(profile.extra["claim_has_no_basis"])
         self.assertIn("被告承担 0%", profile.extra["responsibility_basis"])
 
     def test_normal_case_has_no_flag(self):
@@ -158,17 +161,18 @@ class ClientMajorityTest(unittest.TestCase):
     def test_conclusion_opens_with_the_ratio(self):
         first_line = self.body("summary").splitlines()[0]
         self.assertIn("责任分摊", first_line)
-        self.assertIn("30%", first_line)
+        self.assertIn("70%", first_line)
         self.assertNotIn("先别急着算能拿多少", first_line)
 
     def test_conclusion_explains_the_self_borne_share(self):
         summary = self.body("summary")
-        self.assertIn("由你自己承担", summary)
-        self.assertIn("不是把材料补齐就能改变的", summary)
+        self.assertIn("不能直接等同最终赔付比例", summary)
+        self.assertIn("保险", summary)
+        self.assertNotIn("由你自己承担", summary)
 
     def test_first_strategy_is_about_the_ratio(self):
         strategy = self.body("strategy")
-        self.assertIn("按责任比例折算", strategy)
+        self.assertIn("保险赔付路径", strategy)
 
     def test_equal_split_is_not_treated_as_majority(self):
         profile = build_profile(
@@ -220,9 +224,9 @@ class HonestOutputTest(unittest.TestCase):
             Role.CLAIMANT,
             "honest-claimant",
         )
-        summary = self.body(record, "summary")
-        self.assertIn("对方不承担责任", summary)
-        self.assertIn("复核", summary)
+        summary = self.body(record, "need_info")
+        self.assertIn("零过错不能直接推定零赔偿", summary)
+        self.assertIsNone(record.assessment)
         self.assertNotIn("补齐后金额判断会更准", summary)
 
     def test_claimant_strategy_pivots_to_review_not_evidence(self):
@@ -231,9 +235,9 @@ class HonestOutputTest(unittest.TestCase):
             Role.CLAIMANT,
             "honest-claimant-strategy",
         )
-        strategy = self.body(record, "strategy")
-        self.assertIn("复核", strategy)
-        self.assertIn("暂缓起诉", strategy)
+        strategy = self.body(record, "need_info")
+        self.assertIn("交强险", strategy)
+        self.assertFalse(any(a.kind == "strategy" for a in record.artifacts))
         # 责任不成立时不该再教用户「补材料把金额抬上去」
         self.assertNotIn("把误工费计入损失", strategy)
 
@@ -243,9 +247,8 @@ class HonestOutputTest(unittest.TestCase):
             Role.CLAIMANT,
             "honest-claimant-doc",
         )
-        document = self.body(record, "document")
-        self.assertIn("重要提示", document)
-        self.assertIn("缺乏责任基础", document)
+        self.assertFalse(any(a.kind == "document" for a in record.artifacts))
+        self.assertEqual(record.state.value, "NEEDS_INFO")
 
     def test_defendant_is_told_the_responsibility_finding_favours_them(self):
         _, record = self.run_case(
@@ -253,8 +256,9 @@ class HonestOutputTest(unittest.TestCase):
             Role.DEFENDANT,
             "honest-defendant",
         )
-        summary = self.body(record, "summary")
-        self.assertIn("责任认定对你有利", summary)
+        summary = self.body(record, "need_info")
+        self.assertIn("保险赔付", summary)
+        self.assertIsNone(record.assessment)
         self.assertNotIn("责任认定对你不利", summary)
 
     def test_normal_case_still_talks_about_amounts(self):

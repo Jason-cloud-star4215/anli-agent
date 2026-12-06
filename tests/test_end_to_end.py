@@ -31,9 +31,9 @@ class EndToEndTest(unittest.TestCase):
         self.assertTrue(any(item.verified for item in record.citations))
         self.assertTrue(record.findings)
         self.assertTrue(record.extra.get("evidence_request"))
-        # 主线案例：期望一万二，现实区间明显更低
+        # 没有预测校准，不能拿演示区间推断本案金额。
         self.assertFalse(record.assessment.expectation_supported)
-        self.assertLess(record.assessment.likely_high, record.assessment.expectation)
+        self.assertIsNone(record.assessment.likely_high)
 
     def test_role_switch_keeps_research(self):
         orchestrator = Orchestrator(
@@ -135,8 +135,8 @@ class EndToEndTest(unittest.TestCase):
         kinds = [item.kind for item in record.artifacts]
         self.assertIn("calculation", kinds)
         body = next(item.body for item in record.artifacts if item.kind == "calculation")
-        self.assertIn("逐项认定结果", body)
-        self.assertIn("可以支持", body)
+        self.assertIn("逐项材料条件计算", body)
+        self.assertIn("待核计算基数", body)
         self.assertIn("不予支持", body)
         self.assertIn("不由大模型生成", body)
 

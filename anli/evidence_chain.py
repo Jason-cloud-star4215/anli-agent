@@ -32,7 +32,7 @@ HOW_TO_GET: dict[str, str] = {
     "金额或计算依据": "提供该项的凭证或计算依据，例如工资流水、票据、鉴定意见",
 }
 
-# 每类材料的关键细节：光说「有」不够，答得越全，计入比例越高
+# 每类材料的核对细节；用于提示缺口，不按分数折算赔偿。
 QUALITY_QUESTIONS: dict[str, list[dict[str, object]]] = {
     "医疗费票据": [
         {"key": "formal", "label": "有正式发票或收费票据", "weight": 0.5},
@@ -132,7 +132,7 @@ def _missing_reason(item: str, amount: float, missing: list[str], role: Role) ->
 def _partial_reason(
     counted: float, gap: float, missing: list[str], role: Role
 ) -> str:
-    base = f"目前只有口头说明，按 60% 计入 {counted:.0f} 元"
+    base = f"该项材料仍需核对；旧记录暂列金额 {counted:.0f} 元，不代表支持比例或裁判金额"
     if role == Role.DEFENDANT:
         return f"{base}；若对方补不出{'、'.join(missing)}，可争取这 {gap:.0f} 元不计入"
     if role == Role.JUDGE:
@@ -247,7 +247,7 @@ def render_requests(
     tail = {
         Role.DEFENDANT: "把对方的举证情况提交上来，系统会重新核算可以抗辩掉多少。",
         Role.JUDGE: "双方补充举证后提交，系统会重新核算合理裁判区间。",
-        Role.CLAIMANT: "补齐后请继续提交，系统会重新计算可支持金额与最可能落点。",
+        Role.CLAIMANT: "补齐后请继续提交，系统会重新核对逐项计算、事实条件及未解决争议。",
     }[role]
     missing_label = "对方应提供" if role == Role.DEFENDANT else "缺"
 

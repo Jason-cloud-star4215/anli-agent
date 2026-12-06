@@ -20,6 +20,7 @@ import urllib.request
 import zipfile
 
 RESULTS: list[tuple[str, bool, str]] = []
+TOKENS: dict[str, str] = {}
 
 
 def check(name: str, condition: bool, detail: str = "") -> bool:
@@ -33,6 +34,8 @@ def request(base: str, path: str, payload: dict | None = None) -> tuple[int, dic
     url = base.rstrip("/") + path
     data = None
     headers = {"Accept": "application/json"}
+    if base in TOKENS:
+        headers["X-Anli-Token"] = TOKENS[base]
     if payload is not None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers["Content-Type"] = "application/json; charset=utf-8"
@@ -41,7 +44,10 @@ def request(base: str, path: str, payload: dict | None = None) -> tuple[int, dic
     )
     try:
         with urllib.request.urlopen(req, timeout=240) as resp:  # noqa: S310
-            return resp.status, json.loads(resp.read().decode("utf-8"))
+            result = json.loads(resp.read().decode("utf-8"))
+            if path == "/api/health":
+                TOKENS[base] = result.get("access_token", "")
+            return resp.status, result
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="ignore")
         try:
@@ -51,7 +57,7 @@ def request(base: str, path: str, payload: dict | None = None) -> tuple[int, dic
 
 
 CAR_DESC = (
-    "6月10号我骑电动车被一辆小轿车撞了，交警出了事故认定书，对方主要责任。"
+    "2026年6月10号我骑电动车被一辆小轿车撞了，交警出了事故认定书，对方主要责任。"
     "门诊治疗花了医疗费3200元，误工费1800元，护理费900元，交通费300元。"
     "我想要对方赔我12000元。"
 )
@@ -82,7 +88,7 @@ def download(base: str, path: str) -> tuple[int, bytes]:
     """下载导出文件，返回 (状态码, 字节)。"""
 
     url = base.rstrip("/") + path
-    req = urllib.request.Request(url, method="GET")
+    req = urllib.request.Request(url, headers={"X-Anli-Token": TOKENS.get(base, "")}, method="GET")
     try:
         with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310
             return resp.status, resp.read()
@@ -245,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     waived = wait_done(base, task2)
     check("放弃补证后直接交付", waived.get("state") == "DELIVERED", f"state={waived.get('state')}")
     check("结论说明材料拿不出来", "拿不出来" in waived.get("summary", ""))
-    check("结论给出两种口径", "两种口径" in waived.get("summary", ""))
+    check("结论区分当前估算与条件估算", "条件估算" in waived.get("summary", "") and "若未计入项目" in waived.get("summary", ""))
     check("放弃补证后不再要求补材料", not waived.get("evidence_request"))
 
     defendant = wait_done(base, create_task(base, "defendant"))

@@ -77,9 +77,7 @@ def render_judgment(
             + " 依证据状况与法定标准另行确定，本案暂不计入；原告可补充证据后另行主张。"
         )
     # 责任不在被告：这一档必须说透，否则推演会被读成「只是证据不够」
-    no_liability = bool((profile.extra or {}).get("claim_has_no_basis")) or (
-        profile.responsibility_ratio <= 0
-    )
+    no_liability = bool((profile.extra or {}).get("claim_has_no_basis"))
     if no_liability:
         points.append(
             "关于责任：认定书显示被告不承担责任，原告的赔偿请求缺乏责任基础，"
@@ -87,10 +85,12 @@ def render_judgment(
         )
         points.append("关于类案参照：责任基础不成立，金额层面的类案参照不再具有决定意义。")
     else:
-        points.append(
-            f"关于责任比例：按被告承担 {profile.responsibility_ratio:.0%} 计算，"
-            f"被告应赔偿金额为 {assessment.legal_cap:,.0f} 元。"
-        )
+        insurance = profile.extra.get('insurance', {})
+        if insurance:
+            from .insurance import render
+            points.append('关于保险与责任分层：'+render(insurance))
+        else:
+            points.append(f"关于责任参数：用户陈述被告过错比例 {profile.responsibility_ratio:.0%}，本程序材料情景约 {assessment.legal_cap:,.0f} 元；原件及适用条件尚待核对。")
         points.append("关于类案参照：详见下节。")
     lines += [f"{index}. {text}" for index, text in enumerate(points, start=1)]
     lines += [

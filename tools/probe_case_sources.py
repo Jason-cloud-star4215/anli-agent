@@ -8,7 +8,7 @@
 纪律（硬约束）：
     - 只访问公开页面，带正常 UA，单线程、限速（默认 0.6 秒/请求）；
     - 不登录、不注册、不绕过任何验证码或反爬机制；
-    - 原始页面缓存到 cache/probe/，同一 URL 不重复取，复跑很快；
+    - 原始页面缓存到 cache/probe/，有效期内同一 URL 不重复取，复跑很快；
     - 只做抽样统计，不做全量镜像。
 
 用法：
@@ -22,13 +22,11 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+import atexit
 import json
 import re
 import sys
 import time
-import urllib.error
-import urllib.request
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,12 +43,12 @@ from fetch_cases import (  # noqa: E402
 )
 
 CACHE = ROOT / "cache" / "probe"
-OUT = ROOT / "artifacts" / "r3_source_probe.md"
+from browser_fetch import HybridFetchClient  # noqa: E402
 
-UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-)
+_CLIENT = HybridFetchClient(CACHE)
+atexit.register(_CLIENT.close)
+
+OUT = ROOT / "artifacts" / "r3_source_probe.md"
 
 
 def source_list() -> list[dict]:
@@ -99,30 +97,14 @@ def source_list() -> list[dict]:
 
 
 def fetch(url: str, timeout: int = 12) -> str | None:
-    """带磁盘缓存的取回。缓存让复跑不重复打扰对方服务器。"""
-
-    CACHE.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
-    path = CACHE / f"{key}.html"
-    if path.exists():
-        raw = path.read_bytes()
-    else:
-        request = urllib.request.Request(
-            url, headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9"}
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
-                raw = response.read()
-        except (urllib.error.URLError, OSError):
-            return None
-        path.write_bytes(raw)
-        time.sleep(DELAY)
-    for encoding in ("utf-8", "gb18030"):
-        try:
-            return raw.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("utf-8", errors="ignore")
+    """失败原因可见，只有有效正文进入带时效的缓存。"""
+    _CLIENT.timeout, _CLIENT.delay = timeout, DELAY
+    _CLIENT.cache_dir = CACHE
+    result = _CLIENT.fetch(url)
+    if not result.ok:
+        print(f"[采集] {result.status} · {result.detail} · {url}", file=sys.stderr)
+        return None
+    return result.text
 
 
 DELAY = 0.6

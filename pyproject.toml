@@ -1,6 +1,6 @@
 [project]
 name = "anli-agent"
-version = "0.1.0"
+version = "0.7.4"
 description = "案理 · 面向普通人的可验证民事纠纷多智能体决策系统（大模型提议，确定性代码裁决）"
 readme = "README.md"
 license = { file = "LICENSE" }

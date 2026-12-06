@@ -160,8 +160,16 @@ def human_review_reasons(
     return reasons
 
 
-def human_review_artifact(reasons: list[str]) -> str:
-    """转人工时给人的说明：为什么停在这里、去哪儿求助、为什么先不给行动方案。"""
+def human_review_artifact(reasons: list[str], next_steps: list[str] | None = None) -> str:
+    """转人工时给人的说明：为什么停、还缺什么、下一步去哪。
+
+    借鉴 12348 中国法律服务网 AI 站的兜底分流设计（"看不懂问题 / 找不到符合自己的选项 /
+    其他问题"）：**拒绝不是赶客，是分流**。所以这里必须给全三件套——
+      ① 为什么不能判（触发原因）
+      ② 补齐什么（把解除阻断的条件写成清单）
+      ③ 下一步去哪（具体渠道，不是一句"建议咨询律师"）
+    少了第 ②③ 件，转人工在用户眼里就等于"功能坏了"。
+    """
 
     lines = [
         "系统在这里停住了。原因不是分析不出来，而是这类情况不该由工具直接给行动结论。",
@@ -169,9 +177,12 @@ def human_review_artifact(reasons: list[str]) -> str:
         "触发原因：",
     ]
     lines += [f"· {reason}" for reason in reasons]
+    if next_steps:
+        lines += ["", "要继续分析，需要先补齐："]
+        lines += [f"· {item}" for item in next_steps]
     lines += [
         "",
-        "建议求助渠道：",
+        "下一步可以去哪：",
     ]
     lines += [f"· {item}" for item in HUMAN_CHANNELS]
     lines += [
@@ -179,5 +190,8 @@ def human_review_artifact(reasons: list[str]) -> str:
         "在页面上确认「我已知晓风险，继续查看完整方案」之前，系统只给事实与数字部分"
         "（结论摘要、可行性评估、证据清单、金额计算），不给行动路径与文书草稿——"
         "这两类内容会直接影响你的下一步决策，需要你确认风险之后再给。",
+        "",
+        "这不是功能坏了，是这个产品对「什么时候不该由机器给答案」的判断。"
+        "如果确认风险，你随时可以在页面上继续查看完整方案。",
     ]
     return "\n".join(lines)

@@ -1,0 +1,101 @@
+[
+  {
+    "name": "最高法2026道路交通事故损害赔偿典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/499041.html",
+    "mode": "browser",
+    "content_selector": "#zoom",
+    "expected_cases": 6,
+    "cause": "交通事故人身损害赔偿",
+    "published_date": "2026-05-06"
+  },
+  {
+    "name": "最高法2025交通事故责任纠纷典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/480081.html",
+    "mode": "browser",
+    "content_selector": "#zoom",
+    "expected_cases": 6,
+    "cause": "交通事故人身损害赔偿",
+    "published_date": "2025-10-30"
+  },
+  {
+    "name": "最高法2024交通事故责任纠纷典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/449031.html",
+    "mode": "browser",
+    "content_selector": "#zoom",
+    "expected_cases": 5,
+    "cause": "交通事故人身损害赔偿",
+    "published_date": "2024-12-02"
+  },
+  {
+    "name": "最高法2025涉预付式消费典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/459331.html",
+    "mode": "browser",
+    "content_selector": "#zoom",
+    "expected_cases": 6,
+    "cause": "消费维权",
+    "published_date": "2025-03-14"
+  },
+  {
+    "name": "最高人民法院发布校园食品安全典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/476121.html",
+    "mode": "http",
+    "content_selector": "#zoom",
+    "expected_cases": 8,
+    "cause": "消费维权",
+    "published_date": "2025-09-11"
+  },
+  {
+    "name": "最高人民法院发布涉产品质量典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/444261.html",
+    "mode": "http",
+    "content_selector": "#zoom",
+    "expected_cases": 6,
+    "cause": "消费维权",
+    "published_date": "2024-09-29"
+  },
+  {
+    "name": "最高法发布涉未成年人食品安全司法保护典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/428312.html",
+    "mode": "http",
+    "content_selector": "#zoom",
+    "expected_cases": 4,
+    "cause": "消费维权",
+    "published_date": "2024-03-15"
+  },
+  {
+    "name": "食品安全惩罚性赔偿典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/418922.html",
+    "mode": "http",
+    "content_selector": "#zoom",
+    "expected_cases": 4,
+    "cause": "消费维权",
+    "published_date": "2023-11-30"
+  },
+  {
+    "name": "网络消费典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/393481.html",
+    "mode": "http",
+    "content_selector": "#zoom",
+    "expected_cases": 10,
+    "cause": "消费维权",
+    "published_date": "2023-03-15"
+  },
+  {
+    "name": "最高法发布消费者权益保护典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/350961.html",
+    "mode": "http",
+    "content_selector": ".txt_txt",
+    "expected_cases": 10,
+    "cause": "消费维权",
+    "published_date": "2022-03-15"
+  },
+  {
+    "name": "食品安全民事纠纷典型案例",
+    "url": "https://www.court.gov.cn/zixun/xiangqing/278201.html",
+    "mode": "http",
+    "content_selector": "#zoom",
+    "expected_cases": 5,
+    "cause": "消费维权",
+    "published_date": "2020-12-09"
+  }
+]

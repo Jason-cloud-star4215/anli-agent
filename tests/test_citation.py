@@ -21,6 +21,7 @@ class CitationVerifierTest(unittest.TestCase):
                     article="第一条",
                     text="这是用于测试的条文原文。",
                     verified=True,
+                    timeliness="现行有效",
                 )
             ]
         )

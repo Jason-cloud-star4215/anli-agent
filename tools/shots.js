@@ -290,7 +290,7 @@ async function main() {
     await sleep(1500);
     await evalJs(`(() => {
       const desc = document.getElementById('desc');
-      desc.value = '6月10号我父亲骑电动车被小轿车撞了，对方主要责任，住院治疗花了医疗费8万元，我要求对方一共赔90万元。';
+      desc.value = '2026年6月10号我父亲骑电动车被小轿车撞了，对方主要责任，住院治疗花了医疗费8万元，我要求对方一共赔90万元。';
       desc.dispatchEvent(new Event('input', { bubbles: true }));
       document.getElementById('run').click();
       return true;

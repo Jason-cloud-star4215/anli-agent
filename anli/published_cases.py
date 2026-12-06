@@ -50,6 +50,7 @@ class PublishedCase:
     article_title: str = ""
     published_date: str = ""
     fetched_at: str = ""
+    review_pending: bool = False
 
     @property
     def label(self) -> str:
@@ -72,6 +73,9 @@ def case_from_dict(item: dict) -> PublishedCase:
 
     known = {field_name for field_name in PublishedCase.__dataclass_fields__}
     payload = {key: value for key, value in item.items() if key in known}
+    from .case_search import normalize_candidate
+    normalized = normalize_candidate(payload)
+    payload['cause'] = normalized.get('cause', payload.get('cause', ''))
     amounts = payload.get("amounts")
     payload["amounts"] = [str(amount) for amount in amounts] if isinstance(amounts, list) else []
     for key in ("case_id", "title"):
@@ -189,6 +193,8 @@ def render_reference_lines(cases: list[PublishedCase]) -> list[str]:
         ]
         meta = [item for item in meta if item]
         lines.append(f"- {case.title}")
+        if case.review_pending:
+            lines.append("    核对状态：自动采集发布稿，字段待人工核对；不参与金额统计。")
         if meta:
             lines.append("    " + "；".join(meta))
         if case.holding:
