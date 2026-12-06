@@ -7,6 +7,7 @@ if not exist "%PY%" set "PY=python"
 netstat -ano | findstr ":8765" >nul
 if errorlevel 1 (
   echo Starting Anli server ...
+  set "ANLI_NO_BROWSER=1"
   start "Anli Server" "%PY%" -m anli.web
   timeout /t 4 /nobreak >nul
 ) else (

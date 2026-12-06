@@ -16,6 +16,26 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+_REGION_SUFFIXES = (
+    "维吾尔自治区",
+    "壮族自治区",
+    "回族自治区",
+    "自治区",
+    "特别行政区",
+    "省",
+    "市",
+)
+
+
+def _normalize_region_key(value: str) -> str:
+    """把地区名收敛到省级核心名（如「浙江省」「浙江」→「浙江」），用于精确地区匹配。"""
+
+    text = (value or "").strip()
+    for suffix in _REGION_SUFFIXES:
+        if text.endswith(suffix) and len(text) > len(suffix):
+            return text[: -len(suffix)]
+    return text
+
 
 @dataclass
 class Standard:
@@ -112,9 +132,12 @@ class StandardsStore:
             return ""
         candidates = [record for record in self.records if record.key == key]
         if region:
-            local = [record for record in candidates if record.region == region]
-            if local:
-                candidates = local
+            target = _normalize_region_key(region)
+            candidates = [
+                record
+                for record in candidates
+                if _normalize_region_key(record.region) == target
+            ]
         if not candidates:
             return ""
         record = max(candidates, key=lambda record: record.year)

@@ -61,6 +61,8 @@ TASKS: dict[str, dict] = {}
 # （/api/health 只能判断「有没有配置密钥」，测不出连通性）
 LAST_LLM_RUN: dict = {}
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+# POST JSON 请求体上限：8MB 文件 base64 编码后约 10.7MB，16MB 兼顾上传与防内存滥用
+MAX_REQUEST_BODY_BYTES = 16 * 1024 * 1024
 # 对话轮次上限：初始提交算第 1 轮，之后最多再补 3 轮
 MAX_ROUNDS = 4
 _INDEX_CACHE: dict[str, str] = {}
@@ -545,8 +547,9 @@ class Handler(BaseHTTPRequestHandler):
         if path != "/api/tasks":
             self._json({"code": 404, "msg": "未找到"}, status=404)
             return
-        length = int(self.headers.get("Content-Length") or 0)
-        payload = json.loads(self.rfile.read(length) or b"{}")
+        payload = self._read_json_body()
+        if payload is None:
+            return
         description = (payload.get("description") or "").strip()
         file_names = payload.get("file_names") or []
         files = payload.get("files") or []
@@ -587,9 +590,40 @@ class Handler(BaseHTTPRequestHandler):
         )
         self._json({"code": 0, "task_id": task_id})
 
+    def _valid_task_id(self, task_id: str) -> bool:
+        if not TASK_ID_PATTERN.match(task_id or ""):
+            self._json({"code": 400, "msg": "非法任务号"}, status=400)
+            return False
+        return True
+
+    def _read_json_body(self) -> dict | None:
+        raw_len = self.headers.get("Content-Length") or "0"
+        try:
+            length = int(raw_len)
+        except ValueError:
+            self._json({"code": 400, "msg": "无效请求长度"}, status=400)
+            return None
+        if length < 0:
+            self._json({"code": 400, "msg": "无效请求长度"}, status=400)
+            return None
+        if length > MAX_REQUEST_BODY_BYTES:
+            self._json({"code": 413, "msg": "请求体超过 16MB 限制"}, status=413)
+            return None
+        try:
+            data = json.loads(self.rfile.read(length) or b"{}")
+        except (ValueError, UnicodeDecodeError):
+            self._json({"code": 400, "msg": "请求体不是有效 JSON"}, status=400)
+            return None
+        if not isinstance(data, dict):
+            self._json({"code": 400, "msg": "请求体必须为 JSON 对象"}, status=400)
+            return None
+        return data
+
     def _approve(self, task_id: str) -> None:
         """用户确认风险后继续：重跑一次，这次不再被转人工闸门拦住。"""
 
+        if not self._valid_task_id(task_id):
+            return
         task = TASKS.get(task_id)
         out_of_scope = False
         if task and "request" in task:
@@ -616,8 +650,9 @@ class Handler(BaseHTTPRequestHandler):
                 {"code": 400, "msg": "该案情超出覆盖范围，不能继续分析"}, status=400
             )
             return
-        length = int(self.headers.get("Content-Length") or 0)
-        payload = json.loads(self.rfile.read(length) or b"{}")
+        payload = self._read_json_body()
+        if payload is None:
+            return
         request = dict(task["request"])
         request["approved"] = True
         note = (payload.get("note") or "").strip()
@@ -629,6 +664,8 @@ class Handler(BaseHTTPRequestHandler):
     def _continue_with_evidence(self, task_id: str) -> None:
         """用户补交材料后，带着更完整的证据链重算一次。"""
 
+        if not self._valid_task_id(task_id):
+            return
         task = TASKS.get(task_id)
         if not task or "request" not in task:
             self._json({"code": 404, "msg": "任务不存在"}, status=404)
@@ -644,8 +681,9 @@ class Handler(BaseHTTPRequestHandler):
                 status=400,
             )
             return
-        length = int(self.headers.get("Content-Length") or 0)
-        payload = json.loads(self.rfile.read(length) or b"{}")
+        payload = self._read_json_body()
+        if payload is None:
+            return
         saved = self._save_uploads(task_id, payload.get("files") or [])
         if saved.get("error"):
             self._json({"code": 400, "msg": saved["error"]}, status=400)
@@ -749,6 +787,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------------ 内部
     def _stream(self, task_id: str) -> None:
+        if not self._valid_task_id(task_id):
+            return
         task = TASKS.get(task_id)
         if not task:
             self._json({"code": 404, "msg": "任务不存在"}, status=404)
@@ -780,6 +820,8 @@ class Handler(BaseHTTPRequestHandler):
         用户不需要因为"重启过"而重新跑一遍。
         """
 
+        if not self._valid_task_id(task_id):
+            return
         fmt = (
             parse_qs(urlparse(self.path).query).get("format", ["docx"])[0].lower().strip()
         )
@@ -834,8 +876,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _task(self, task_id: str) -> None:
-        if not TASK_ID_PATTERN.match(task_id or ""):
-            self._json({"code": 400, "msg": "非法任务号"}, status=400)
+        if not self._valid_task_id(task_id):
             return
         task = TASKS.get(task_id)
         if not task:

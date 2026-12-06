@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # 只打包这些内容，避免把密钥和本地数据带出去
 INCLUDE_FILES = [
     "README.md",
+    "LICENSE",
     "PRD.md",
     "APP_FLOW.md",
     "FRONTEND_GUIDELINE.md",
@@ -38,7 +39,7 @@ INCLUDE_FILES = [
     "dist/案理.exe",
 ]
 
-INCLUDE_DIRS = ["anli", "data", "web", "tools", "tests"]
+INCLUDE_DIRS = ["anli", "data", "web", "docs", "tools", "tests"]
 
 EXCLUDE_SUFFIXES = {".pyc", ".pyo"}
 EXCLUDE_DIR_NAMES = {"__pycache__", "build", "state", "cases", "artifacts", "cache"}

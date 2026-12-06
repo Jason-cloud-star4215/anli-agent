@@ -1,5 +1,7 @@
 # 密钥与本地配置：绝不提交
 .env
+.env.local
+.env.*.local
 dist/.env
 
 # 运行与构建产物
@@ -10,16 +12,26 @@ cache/
 build/
 dist/
 *.spec
+案理法律分析报告-*.docx
+案理金额认定表-*.csv
 
 # 运行期数据：判决书提取草稿、成本单价等本机配置
 data/draft_从文书提取.json
 data/pricing.json
+pricing.json
 uploads/
 *.log
 
-# Python
+# Python & 测试/虚拟环境缓存
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+*.egg-info/
 
 # 编辑器
 .vscode/

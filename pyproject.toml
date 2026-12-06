@@ -1,9 +1,17 @@
 [project]
 name = "anli-agent"
 version = "0.1.0"
-description = "案理 · 法律维权决策智能体（杭州智能体大赛参赛作品）"
+description = "案理 · 面向普通人的可验证民事纠纷多智能体决策系统（大模型提议，确定性代码裁决）"
+readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = []
+
+[project.scripts]
+anli = "anli.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Jason-cloud-star4215/anli-agent"
 
 [tool.setuptools]
 packages = ["anli"]

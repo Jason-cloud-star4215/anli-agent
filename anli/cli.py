@@ -24,6 +24,7 @@ from .scenarios import (
     consumption_expectation,
     consumption_profile,
 )
+from .standards import StandardsStore
 from .state import StateStore
 from .stores import CaseStore, LawStore
 
@@ -35,7 +36,11 @@ def build_orchestrator(
     verbose: bool = False, use_llm: bool = True, use_web: bool = True
 ) -> Orchestrator:
     law_store = LawStore.load(DATA / "laws.seed.json")
-    case_store = CaseStore.load(DATA / "cases.seed.json", DATA / "cases.official.json")
+    case_store = CaseStore.load(
+        DATA / "cases.seed.json",
+        DATA / "cases.official.json",
+        DATA / "real_cases.json",
+    )
     llm = LLMClient() if use_llm else None
     if llm is not None and not llm.available:
         llm = None
@@ -50,6 +55,8 @@ def build_orchestrator(
         state_store=StateStore(ROOT / "state"),
         llm=llm,
         law_checker=checker,
+        standards_store=StandardsStore.load(DATA / "standards.json"),
+        published_store=PublishedCaseStore.load(DATA / "cases.published.json"),
     )
     if verbose:
         orchestrator.subscribe(_print_event)
