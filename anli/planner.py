@@ -20,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .intake import EVIDENCE_VOCAB, ITEM_ALIASES
+from .llm import call_chat_json
 from .models import CaseProfile, CriticFinding, Severity
 
 # 行动路径模板：模型只能排序，不能新增、改名或改写措辞
@@ -103,8 +104,8 @@ def plan_research(profile: CaseProfile, llm=None) -> PlanningDecision:
         f"候选词（只能从中选）：{'、'.join(candidates[:60])}"
     )
     try:
-        payload = llm.chat_json(
-            RESEARCH_SYSTEM, prompt, max_tokens=300, purpose="检索词规划"
+        payload = call_chat_json(
+            llm, RESEARCH_SYSTEM, prompt, max_tokens=300, purpose="检索词规划", tier="fast"
         )
     except Exception:  # noqa: BLE001 - 模型失败必须退回规则版
         return PlanningDecision(
@@ -178,11 +179,13 @@ def should_continue(
         return PlanningDecision("continue_round", "rules", rules_detail, {"continue": True})
 
     try:
-        payload = llm.chat_json(
+        payload = call_chat_json(
+            llm,
             ROUND_SYSTEM,
             f"当前是第 {round_no} 轮（上限 {max_rounds}）。\n未解决的问题：\n{summary}",
             max_tokens=200,
             purpose="轮次决策",
+            tier="fast",
         )
         verdict = payload.get("continue")
     except Exception:  # noqa: BLE001
@@ -239,8 +242,8 @@ def rank_actions(
         f"缺失材料：{'、'.join(profile.missing_evidence) or '无'}"
     )
     try:
-        payload = llm.chat_json(
-            ORDER_SYSTEM, prompt, max_tokens=200, purpose="维权路径排序"
+        payload = call_chat_json(
+            llm, ORDER_SYSTEM, prompt, max_tokens=200, purpose="维权路径排序", tier="fast"
         )
         raw = [str(item).strip() for item in (payload.get("order") or [])]
         reason = str(payload.get("reason") or "").strip()

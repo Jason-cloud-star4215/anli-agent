@@ -11,6 +11,8 @@ import os
 import math
 import re
 
+from .llm import call_chat_json
+
 from .intake import (
     CAUSE_KEYWORDS,
     CLAIM_RULES,
@@ -307,10 +309,12 @@ def build_profile_llm(
     send_raw = os.environ.get(RAW_TEXT_ENV) == "1"
     payload_text, redactions = (description, {}) if send_raw else redact_with_counts(description)
     try:
-        payload = llm.chat_json(
+        payload = call_chat_json(
+            llm,
             _system_prompt(),
             build_prompt(payload_text, [redact_text(name) for name in file_names]),
             purpose="案情理解与结构化抽取",
+            tier="fast",
         )
         profile = profile_from_payload(
             payload,

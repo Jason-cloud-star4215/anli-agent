@@ -998,15 +998,18 @@ input[type="range"] {
 }
 .sse-split {
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 10px;
 }
+.sse-split > * { min-width: 0; }
 .sse-stream {
+  min-width: 0;
   background: #060a12;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   height: 245px;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 7px;
   display: flex;
   flex-direction: column;
@@ -1042,16 +1045,19 @@ input[type="range"] {
   font-size: 0.7rem;
 }
 .sse-inspector {
+  min-width: 0;
   background: #060a12;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   height: 245px;
   overflow-y: auto;
+  overflow-x: auto;
   padding: 10px;
   font-family: var(--font-mono);
   font-size: 0.73rem;
   color: #cbd5e1;
   white-space: pre-wrap;
+  word-break: break-word;
   word-break: break-word;
 }
 
@@ -1166,6 +1172,39 @@ input[type="range"] {
   .topbar { padding: 10px 12px; }
   .container { padding: 12px 12px 32px; }
 }
+
+/* 交互物理学微调（借鉴 open-claude-ui 规范）：暗色发丝内描边光环 + 弹簧曲线 + 7 档滚动渐隐 */
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --hairline-inner: inset 0 1px 0 rgba(255, 255, 255, 0.065), inset 0 0 0 0.5px rgba(255, 255, 255, 0.045);
+}
+.panel, .card, .metric-chip, .nav-link, .kpi-card {
+  box-shadow: var(--hairline-inner);
+  transition: background-color 0.22s var(--ease-spring), border-color 0.22s var(--ease-spring), box-shadow 0.22s var(--ease-spring), transform 0.18s var(--ease-snappy), color 0.2s var(--ease-spring);
+}
+button, .btn, .filter-btn, .sse-pill, .scenario-btn, .arch-node {
+  transition: background-color 0.22s var(--ease-spring), border-color 0.22s var(--ease-spring), box-shadow 0.22s var(--ease-spring), transform 0.18s var(--ease-snappy), color 0.2s var(--ease-spring);
+}
+button:active:not(:disabled), .btn:active:not(:disabled), .nav-link:active, .sse-pill:active {
+  transform: scale(0.985);
+}
+.panel { box-shadow: var(--shadow-card), var(--hairline-inner); }
+.scroll-fade[data-fade-top="1"][data-fade-bottom="0"] {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,.18) 6px, rgba(0,0,0,.46) 12px, rgba(0,0,0,.74) 18px, rgba(0,0,0,.92) 24px, #000 32px, #000 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,.18) 6px, rgba(0,0,0,.46) 12px, rgba(0,0,0,.74) 18px, rgba(0,0,0,.92) 24px, #000 32px, #000 100%);
+}
+.scroll-fade[data-fade-top="0"][data-fade-bottom="1"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0px, #000 calc(100% - 32px), rgba(0,0,0,.92) calc(100% - 24px), rgba(0,0,0,.74) calc(100% - 18px), rgba(0,0,0,.46) calc(100% - 12px), rgba(0,0,0,.18) calc(100% - 6px), rgba(0,0,0,0) 100%);
+  mask-image: linear-gradient(to bottom, #000 0px, #000 calc(100% - 32px), rgba(0,0,0,.92) calc(100% - 24px), rgba(0,0,0,.74) calc(100% - 18px), rgba(0,0,0,.46) calc(100% - 12px), rgba(0,0,0,.18) calc(100% - 6px), rgba(0,0,0,0) 100%);
+}
+.scroll-fade[data-fade-top="1"][data-fade-bottom="1"] {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,.18) 6px, rgba(0,0,0,.46) 12px, rgba(0,0,0,.74) 18px, rgba(0,0,0,.92) 24px, #000 32px, #000 calc(100% - 32px), rgba(0,0,0,.92) calc(100% - 24px), rgba(0,0,0,.74) calc(100% - 18px), rgba(0,0,0,.46) calc(100% - 12px), rgba(0,0,0,.18) calc(100% - 6px), rgba(0,0,0,0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,.18) 6px, rgba(0,0,0,.46) 12px, rgba(0,0,0,.74) 18px, rgba(0,0,0,.92) 24px, #000 32px, #000 calc(100% - 32px), rgba(0,0,0,.92) calc(100% - 24px), rgba(0,0,0,.74) calc(100% - 18px), rgba(0,0,0,.46) calc(100% - 12px), rgba(0,0,0,.18) calc(100% - 6px), rgba(0,0,0,0) 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .card, .metric-chip, .nav-link, .kpi-card, button, .btn, .filter-btn, .sse-pill, .scenario-btn, .arch-node { transition: none !important; transform: none !important; }
+}
 </style>
 </head>
 <body>
@@ -1183,7 +1222,7 @@ input[type="range"] {
   </div>
   <div class="topbar-metrics">
     <span class="metric-chip"><span class="dot dot-emerald"></span>运行时依赖 <strong>0</strong> (Python Stdlib)</span>
-    <span class="metric-chip"><span class="dot dot-cyan"></span>核心模块 <strong>52</strong> · 单测 <strong>683</strong> (v0.7.4)</span>
+    <span class="metric-chip"><span class="dot dot-cyan"></span>核心模块 <strong>53</strong> · 单测 <strong>692</strong> (v0.7.5)</span>
     <span class="metric-chip"><span class="dot dot-amber"></span>核验法条 <strong>23/23</strong> · 实证 <strong>6</strong> · 官方 <strong>95+79</strong></span>
   </div>
   <nav class="nav-links">
@@ -3096,7 +3135,7 @@ if len(empirical_cases) >= 3:
           : (item.level === "REPAIR" ? "background:var(--amber-dim);color:#fde68a;" : "background:var(--emerald-dim);color:#6ee7b7;");
         return `<div class="log-line"><span class="log-tag" style="${tagStyle}">${item.level}</span><span><strong style="color:var(--text-primary);">[${escapeHtml(item.gate)}]</strong> ${escapeHtml(item.msg)}</span></div>`;
       }).join("");
-      logEl.scrollTop = logEl.scrollHeight;
+      smartScrollBottom(logEl);
     }
   }
 
@@ -3143,7 +3182,7 @@ if len(empirical_cases) >= 3:
           </div>
         </div>`;
       }).join("");
-      streamEl.scrollTop = streamEl.scrollHeight;
+      smartScrollBottom(streamEl);
     }
   }
 
@@ -3578,7 +3617,58 @@ if len(empirical_cases) >= 3:
     });
   }
 
+  // 流式视口防抢夺（150ms 冷却 + 40px 吸底容差）与 7 档滚动边缘渐隐传感器
+  const smartScrollMeta = new WeakMap();
+  function ensureSmartScroll(el) {
+    if (!el || smartScrollMeta.has(el)) return smartScrollMeta.get(el);
+    const meta = { pinned: true, userTouchAt: 0 };
+    smartScrollMeta.set(el, meta);
+    const markUser = () => { meta.userTouchAt = Date.now(); };
+    el.addEventListener("wheel", markUser, { passive: true });
+    el.addEventListener("touchmove", markUser, { passive: true });
+    el.addEventListener("pointerdown", markUser, { passive: true });
+    el.addEventListener("scroll", () => {
+      const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (dist > 40) {
+        meta.pinned = false;
+      } else if (dist <= 40 && Date.now() - meta.userTouchAt > 150) {
+        meta.pinned = true;
+      }
+      updateScrollFade(el);
+    }, { passive: true });
+    return meta;
+  }
+  function smartScrollBottom(el) {
+    if (!el) return;
+    const meta = ensureSmartScroll(el);
+    if (meta.pinned && Date.now() - meta.userTouchAt > 150) {
+      el.scrollTop = el.scrollHeight;
+    }
+    updateScrollFade(el);
+  }
+  function updateScrollFade(el) {
+    if (!el || !el.classList || !el.classList.contains("scroll-fade")) return;
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    if (maxScroll <= 4) {
+      el.setAttribute("data-fade-top", "0");
+      el.setAttribute("data-fade-bottom", "0");
+      return;
+    }
+    el.setAttribute("data-fade-top", el.scrollTop > 4 ? "1" : "0");
+    el.setAttribute("data-fade-bottom", (maxScroll - el.scrollTop) > 4 ? "1" : "0");
+  }
+  function initScrollFades() {
+    const nodes = [$("auditLog"), $("sseStream")].filter(Boolean);
+    nodes.forEach(el => {
+      el.classList.add("scroll-fade");
+      ensureSmartScroll(el);
+      updateScrollFade(el);
+    });
+    window.addEventListener("resize", () => nodes.forEach(updateScrollFade), { passive: true });
+  }
+
   // Boot
+  initScrollFades();
   bindEvents();
   syncSabotageUI();
   loadScenario(SCENARIOS[0].id);

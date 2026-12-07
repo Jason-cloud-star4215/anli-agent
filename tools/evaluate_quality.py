@@ -21,6 +21,13 @@ from anli.orchestrator import Orchestrator
 from anli.stores import LawStore, CaseStore
 from anli.web import build_view
 from anli.quality_review import review_valid
+from anli.trajectory_eval import (
+    capture_regression_case,
+    extract_trajectory,
+    grade_trajectory,
+    save_regression_cases,
+    summarize_eval_run,
+)
 
 
 class LimitedClient(LLMClient):
@@ -86,14 +93,15 @@ def check(view, expected):
     return errors
 
 
-def evaluate(catalog,mode='rules',limit=40,max_attempts=60,max_seconds=300):
+def evaluate(catalog,mode='rules',limit=40,max_attempts=60,max_seconds=300,regression_out=None):
     llm=LimitedClient(max_attempts) if mode=='model' else None
     if llm and not llm.api_key:
         return {'status':'needs_credentials','mode':mode,'calls':0,'tasks':[], 'notice':'未配置案理模型API授权；未发真实请求，ChatGPT额度不等于案理API授权。'}
-    started=time.monotonic(); rows=[]; stopped='complete'
+    started=time.monotonic(); rows=[]; regressions=[]; stopped='complete'
     for task in catalog['tasks'][:limit]:
         if time.monotonic()-started>=max_seconds or (llm and not llm.available):
             stopped='budget_or_provider_stop'; break
+        t0=time.monotonic()
         try:
             view=run_phase(task,llm)
             errors=check(view,task['expect'])
@@ -101,26 +109,44 @@ def evaluate(catalog,mode='rules',limit=40,max_attempts=60,max_seconds=300):
             if after:
                 next_view=run_phase(dict(task,description=after['description'],review=None),llm)
                 errors += ['补证后：'+e for e in check(next_view,after['expect'])]
-            results=[r for r in view.get('agent_results',[]) if isinstance(r,dict)]
-            rows.append({'id':task['id'],'title':task['title'],'passed':not errors,'errors':errors,'state':view['state'],
-                         'reference_review':task['reference_review'],'reference_review_valid':review_valid(task),'issue_debate':view.get('issue_debate',[]),
-                         'revisions':view.get('revisions',[]),'llm_calls':view.get('llm_calls',0)})
+            elapsed=time.monotonic()-t0
+            trajectory=extract_trajectory(view,llm=llm,elapsed_seconds=elapsed)
+            trace_grade=grade_trajectory(trajectory,expect_trace=task.get('expect_trace'))
+            row={
+                'id':task['id'],'title':task['title'],'passed':not errors,'errors':errors,'state':view['state'],
+                'reference_review':task['reference_review'],'reference_review_valid':review_valid(task),'issue_debate':view.get('issue_debate',[]),
+                'revisions':view.get('revisions',[]),'llm_calls':view.get('llm_calls',0),
+                'trajectory':trajectory,'trajectory_passed':trace_grade['passed'],
+                'trajectory_score':trace_grade['score'],'trajectory_violations':trace_grade['violations'],
+            }
+            rows.append(row)
+            if errors or not trace_grade['passed']:
+                regressions.append(capture_regression_case(task,view,errors+trace_grade['violations'],trajectory))
         except Exception as error:
-            rows.append({'id':task['id'],'passed':False,'errors':[str(error)]})
+            rows.append({'id':task['id'],'passed':False,'trajectory_passed':False,'errors':[str(error)]})
     reviewed=sum(r.get('reference_review_valid',False) for r in rows)
+    summary=summarize_eval_run(rows)
+    if regression_out is not None and regressions:
+        save_regression_cases(regressions,Path(regression_out))
     return {'status':stopped,'mode':mode,'total':len(rows),'passed':sum(r['passed'] for r in rows),
+            'trajectory_passed':summary['trajectory_passed'],
+            'trajectory_summary':summary,
+            'regressions_captured':len(regressions),
             'human_reviewed':reviewed,'calls':llm.calls if llm else 0,'attempts':llm.attempts if llm else 0,
             'notice':'机器内容断言通过率；参考答案仍为待法律人员复核草稿，不表示法律准确率。','tasks':rows}
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--mode',choices=['rules','model'],default='rules'); p.add_argument('--limit',type=int,default=40); p.add_argument('--max-attempts',type=int,default=60); p.add_argument('--max-seconds',type=int,default=300); p.add_argument('--catalog',type=Path,default=ROOT/'data/quality_tasks.json'); p.add_argument('--output',type=Path,required=True); args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--mode',choices=['rules','model'],default='rules'); p.add_argument('--limit',type=int,default=40); p.add_argument('--max-attempts',type=int,default=60); p.add_argument('--max-seconds',type=int,default=300); p.add_argument('--catalog',type=Path,default=ROOT/'data/quality_tasks.json'); p.add_argument('--output',type=Path,required=True); p.add_argument('--regression-out',type=Path,default=None); p.add_argument('--fail-on-trace',action='store_true'); args=p.parse_args()
     if not 1<=args.limit<=40 or not 1<=args.max_attempts<=120 or not 1<=args.max_seconds<=1800: p.error('任务数1至40，请求上限1至120，时长1至1800秒')
     os.environ['ANLI_DISABLE_WEB']='1'
-    result=evaluate(json.loads(args.catalog.read_text(encoding='utf-8')),args.mode,args.limit,args.max_attempts,args.max_seconds)
+    result=evaluate(json.loads(args.catalog.read_text(encoding='utf-8')),args.mode,args.limit,args.max_attempts,args.max_seconds,regression_out=args.regression_out)
     args.output.parent.mkdir(parents=True,exist_ok=True); args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({k:v for k,v in result.items() if k!='tasks'},ensure_ascii=False))
-    return 0 if result['status']=='complete' and result['total']==result['passed'] else 2
+    ok = result['status']=='complete' and result['total']==result['passed']
+    if args.fail_on_trace:
+        ok = ok and result.get('trajectory_passed') == result['total']
+    return 0 if ok else 2
 
 
 if __name__=='__main__': raise SystemExit(main())

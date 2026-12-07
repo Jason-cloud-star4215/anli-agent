@@ -1,13 +1,13 @@
 <div align="center">
 
-# 案理 · Anli-Agent (`v0.7.4`)
+# 案理 · Anli-Agent (`v0.7.5`)
 
 **面向普通人的可验证民事纠纷多智能体决策系统 ——「大模型提议，确定性代码裁决」**  
 **Verifiable Multi-Agent Civil Dispute Decision System — *"LLM Proposes, Deterministic Code Adjudicates"***
 
 [![Python](https://img.shields.io/badge/Python-%E2%89%A53.11-3776AB?logo=python&logoColor=white)](./pyproject.toml)
 [![Zero Runtime Deps](https://img.shields.io/badge/Runtime_Deps-0_(Stdlib_Only)-2EA043)](./pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-683_(674_Pass_%7C_9_Browser_Skip)-1B365D)](#测试与质量基线)
+[![Tests](https://img.shields.io/badge/Tests-692_(683_Pass_%7C_9_Browser_Skip)-1B365D)](#测试与质量基线)
 [![Verified Laws](https://img.shields.io/badge/Verified_Laws-23%2F23-0E7490)](./TRUST.md)
 [![SSE Events](https://img.shields.io/badge/SSE_Events-19_Structured_Types-6366F1)](#五项核心可靠性设计)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -41,10 +41,10 @@
 
 ### 一句话定位
 
-普通人面对小额民事纠纷时，请律师成本高，问通用大模型又常遇到「法条乱编、案号幻觉、赔多少靠拍脑袋」。**案理（`anli-agent` v0.7.4）**接收大白话案情与手头材料，驱动五角色多智能体完成检索、对抗质证、红队复核与多轮修订，并由**确定性规则引擎**完成事实确认、要件核对、逐项认定、保险分层、金额区间与四道安全闸门判定——做到**「钱不进大模型」、23/23 法条逐字核验、三层递归 PII 脱敏、证据不足拒拍脑袋、断网仍可降级运行**。
+普通人面对小额民事纠纷时，请律师成本高，问通用大模型又常遇到「法条乱编、案号幻觉、赔多少靠拍脑袋」。**案理（`anli-agent` v0.7.5）**接收大白话案情与手头材料，驱动五角色多智能体完成检索、对抗质证、红队复核与多轮修订，并由**确定性规则引擎**完成事实确认、要件核对、逐项认定、保险分层、金额区间与四道安全闸门判定——做到**「钱不进大模型」、23/23 法条逐字核验、三层递归 PII 脱敏、证据不足拒拍脑袋、断网仍可降级运行**。
 
 > **为什么是「核心零第三方运行时依赖」？**  
-> 整个核心引擎（`anli/` 52 个模块、13,612 行 Python）仅依赖 Python ≥ 3.11 标准库——从 OpenAI 兼容客户端、熔断重试、本地 `ThreadingHTTPServer` + 进程会话认证 + 19 类 SSE、国家法律法规数据库回查、17 章手写 OOXML Word（`.docx`）与带 BOM CSV 导出，到 MCP 工具入口（`tools/mcp_server.py`），全部零外部运行时依赖开箱即跑，可一键打包为单文件离线可执行程序。
+> 整个核心引擎（`anli/` 53 个模块）仅依赖 Python ≥ 3.11 标准库——从支持 **Cost-Aware 分级模型路由（`fast`/`strong` + `fallback` 自动降级）** 与熔断重试的 OpenAI 兼容客户端、**轨迹评测与失败回归闭环（`trajectory_eval.py`）**、本地 `ThreadingHTTPServer` + 进程会话认证 + 19 类 SSE、国家法律法规数据库回查、17 章手写 OOXML Word（`.docx`）与带 BOM CSV 导出，到 MCP 工具入口（`tools/mcp_server.py`），全部零外部运行时依赖开箱即跑，可一键打包为单文件离线可执行程序。
 
 ---
 
@@ -79,7 +79,8 @@ flowchart TD
 | **2. 四道确定性闸门** | **范围闸门**：拦刑事/行政，不出任何民事分析且确认也不可放行<br>**证据闸门**：充分度 `< 70%` **或** 未计入金额占比 `≥ 40%` 拒给结论性数字，改输出按金额降序补证清单<br>**量级闸门**：分 4 档（`2万以下 / 2–10万 / 10–50万 / 50万以上`），同档样本 `< 3` 拒绝区间外推<br>**转人工闸门**：标的 `≥ 50万` / 时效 `≤ 90天` / 涉人身安全词，剥离行动方案与文书直到人工确认 | `anli/scope.py` `anli/feasibility.py`<br>`anli/evidence_chain.py` `anli/orchestrator.py` |
 | **3. 确定性检索与引用核验** | **零向量 RAG 幻觉风险**：采用可解释多信号打分（主题标签 + 原文子串 + 二元切片 bigram + 证据 Jaccard 相似度）；**23/23 条法条全部对照官方原文核验入库**；结构化引用逐字校验 + 自由文本法条扫描双重把关；支持回源国家法律法规数据库（`flk.npc.gov.cn`，7 天 TTL 缓存） | `anli/stores.py` `anli/citation_scan.py`<br>`anli/retrieval_flk.py` `data/laws.seed.json`（23/23 核验） |
 | **4. 三层案例数据物理隔离** | 🟢 **6 条人工核验实证判决**（`real_cases.json`，同案由满 3 件自动切换驱动类案区间，演示样本自动退出）<br>🟠 **官方案例参照**（最高法指导性案例 95 件 + 省高院/最高法发布稿 79 件，仅作文字旁证，**绝不参与金额区间**）<br>🟡 **虚构演示样本**（`cases.seed.json` 8 件，全程强制 `synthetic=true` 标注） | `anli/real_cases.py` `anli/published_cases.py`<br>`anli/case_search.py` `anli/stores.py` |
-| **5. 三层递归 PII 脱敏、本地鉴权与 19 类 SSE** | 脱敏覆盖 **发送大模型前、检查点落盘前、报告（MD/Word/CSV）导出前** 三层，含身份证/手机/银行卡/护照驾照/邮箱/详细住址/带标签编号及高精度中文姓名语境规则（容忍全角数字与连字符）；Web 服务仅绑定 `127.0.0.1`，启用**进程会话令牌 / `HttpOnly; SameSite=Strict` Cookie** 与 `16 MB` 请求体上限；**19 类结构化 SSE 事件**全程透明推送 | `anli/redact.py` `anli/state.py` `anli/exporter.py`<br>`anli/events.py`（19 类 `EVENT_TYPES`）`anli/web.py` |
+| **5. 三层递归 PII 脱敏、本地鉴权与 19 类 SSE** | 脱敏覆盖 **发送大模型前、检查点落盘前、报告（MD/Word/CSV）导出前** 三层，含身份证/手机/银行卡/护照驾照/邮箱/详细住址/带标签编号及高精度中文姓名语境规则（容忍全角数字与连字符）；Web 服务仅绑定 `127.0.0.1`，启用**进程会话令牌 / `HttpOnly; SameSite=Strict` Cookie** 与 `16 MB` 请求体上限；**19 类结构化 SSE 事件**全程透明推送，前端配 150ms/40px 流式防抢夺滚动与 7 档边缘渐隐交互 | `anli/redact.py` `anli/state.py` `anli/exporter.py`<br>`anli/events.py`（19 类 `EVENT_TYPES`）`anli/web.py` |
+| **6. Harness 分级路由与轨迹评测闭环** | 轻量抽取/规划走 `fast` 档、核心辩论/质证/中立评估走 `strong` 档（未单配时平滑回落主模型），429/5xx/超时可自动切换 `ANLI_LLM_FALLBACK_MODEL` 兜底并按档位核算节省率；**轨迹评测门禁（`--fail-on-trace`）**校验过程不变量，失败用例可自动导出 Golden Regression 回归记录 | `anli/llm.py` `anli/cost.py`<br>`anli/trajectory_eval.py`<br>`tools/evaluate_quality.py` |
 
 ---
 
@@ -124,9 +125,9 @@ python -B -m unittest discover -s tests -q
 python -B -m pytest -p no:cacheprovider -q
 ```
 
-- **当前 `main` 分支实测基线（v0.7.4，2026-12-06 实机复验）**：
-  - **代码规模**：`anli/` 52 文件（13,612 行） · `tests/` 66 文件（9,179 行） · `tools/` 34 文件（5,537 行） · `data/` 14 文件（8,674 行） · `web/` 3 文件（6,235 行） · `docs/` 交互架构沙盒
-  - **测试实跑**：`unittest` **683 tests（674 passed + 9 conditional skip，0 failed）**
+- **当前 `main` 分支实测基线（v0.7.5，2026-12-07 实机复验）**：
+  - **代码规模**：`anli/` 53 文件 · `tests/` 67 文件 · `tools/` 34 文件 · `data/` 14 文件 · `web/` 3 文件 · `docs/` 交互架构沙盒
+  - **测试实跑**：`unittest` **692 tests（683 passed + 9 conditional skip，0 failed）**；40 题离线轨迹门禁（`python -B tools/evaluate_quality.py --mode rules --limit 40 --fail-on-trace`）**40/40 终态 + 40/40 轨迹双 100% 通过**
   - **CI 自动化**：已配置 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml)（Python 3.11 / 3.12 零依赖矩阵实跑）
 
 ---
@@ -135,7 +136,7 @@ python -B -m pytest -p no:cacheprovider -q
 
 ```text
 anli-agent/
-├── anli/                        # 核心多智能体与确定性规则引擎（52 模块，纯标准库）
+├── anli/                        # 核心多智能体与确定性规则引擎（53 模块，纯标准库）
 │   ├── orchestrator.py          # 编排层：13 状态机、多轮对抗、四道闸门与交付物组装
 │   ├── planner.py               # 白名单规划：检索词 / 复核轮次 / 行动路径排序
 │   ├── agents.py                # 五角色执行：Researcher / Advocacy / Judge / Revision / RedTeam
@@ -145,11 +146,12 @@ anli-agent/
 │   ├── intake.py / llm_intake.py / materials.py / material_text.py         # 案情与材料解析
 │   ├── redact.py / state.py / exporter.py / docx_export.py                 # 三层递归脱敏与 17 章导出
 │   ├── stores.py / citation_scan.py / retrieval_flk.py / real_cases.py     # 检索、核验与三层案例隔离
-│   ├── standards.py / cost.py / workspace.py / web.py / cli.py / events.py # 浙闽标准、本地鉴权与 19 SSE
+│   ├── llm.py / cost.py / trajectory_eval.py                               # 分级路由/降级、分档成本与轨迹评测门禁
+│   ├── standards.py / workspace.py / web.py / cli.py / events.py           # 浙闽标准、本地鉴权与 19 SSE
 ├── docs/                        # 免 Key 离线交互式架构沙盒（GitHub Pages 入口 index.html）
 ├── web/                         # 本地三栏 Web 前端（index.src.html + 自包含 index.html）
 ├── data/                        # 23/23 核验法条、6 实证判决、95 最高法、79 发布稿、13 浙闽标准等 14 份数据
-├── tests/                       # 66 个测试文件，683 项自动化测试
+├── tests/                       # 67 个测试文件，692 项自动化测试
 ├── tools/                       # 自检、数据采集、判决书提取、MCP Server 与打包脚本（34 文件）
 ├── TRUST.md                     # 数据来源、核验范围、隐私边界与残余局限诚实声明
 ├── .github/workflows/ci.yml     # Python 3.11 / 3.12 零依赖 CI
@@ -160,7 +162,7 @@ anli-agent/
 
 ### 已知边界与诚实披露（详见 [`TRUST.md`](./TRUST.md)）
 
-1. **验证边界**：683 项自动化测试以规则模式、虚构案情与协议契约为主；另留存真实 LLM 冻结链路证据。自动化通过率不代表经执业律师复核的法律结论准确率。
+1. **验证边界**：692 项自动化测试以规则模式、虚构案情与协议契约为主；另留存真实 LLM 冻结链路证据。自动化通过率不代表经执业律师复核的法律结论准确率。
 2. **脱敏边界**：正则 + 语境姓名规则覆盖三层（LLM 输入 / 检查点 / 报告导出），但非完整 NER 模型，宁可不误吃原话也不宣称 100% 识别任意自然人姓名。
 3. **AI-Assisted Development 披露**：本项目在需求梳理、代码实现、测试覆盖与多轮交叉审计中深度使用了 AI 编程工具链；全部架构红线（「钱不进大模型」、四道确定性闸门、三层案例隔离、引用核验规则）与法条/判决数据均经人工审定并实跑复验。
 4. **法律免责声明**：本系统输出仅供民事纠纷前期信息整理与预期校准参考，不构成正式法律意见或司法裁判结论；重大、紧急或涉刑事/行政案件请及时咨询执业律师或拨打 12348。
@@ -173,13 +175,13 @@ anli-agent/
 
 When individuals face small-to-medium civil disputes (e.g., traffic injuries, e-commerce consumer fraud, wage arrears), hiring a lawyer is often cost-prohibitive, while general-purpose LLMs frequently hallucinate statutes, fabricate case numbers, and guess settlement figures.
 
-**Anli-Agent (`anli-agent` v0.7.4)** is a **verifiable multi-agent civil dispute decision engine** built on one engineering invariant:
+**Anli-Agent (`anli-agent` v0.7.5)** is a **verifiable multi-agent civil dispute decision engine** built on one engineering invariant:
 
 > **"LLM Proposes, Deterministic Code Adjudicates."**
 
 Given a plain-language dispute description and optional evidence files, Anli-Agent orchestrates five specialized agents (Researcher, Claimant/Defendant Advocacy, Neutral Judge, Revision, and RedTeam Critic) alongside a **100% deterministic rule engine** handling fact verification, legal applicability checks, insurance layering, claim assessment, monetary intervals, citation checking, and four hard safety gates.
 
-- **Zero Runtime Dependencies**: All 52 core modules (`13,612` LOC in `anli/`) run strictly on the **Python ≥ 3.11 standard library**—including the OpenAI-compatible HTTP client with circuit breaker, local `ThreadingHTTPServer` with session-token / `HttpOnly; SameSite=Strict` Cookie auth and 19-event SSE stream, live `flk.npc.gov.cn` statutory lookup with 7-day disk cache, and hand-crafted 17-chapter OOXML `.docx` report generation.
+- **Zero Runtime Dependencies**: All 53 core modules in `anli/` run strictly on the **Python ≥ 3.11 standard library**—including the OpenAI-compatible HTTP client with **cost-aware tiered routing (`fast`/`strong`), automatic fallback**, and circuit breaker, **trajectory evaluation & regression capture (`anli/trajectory_eval.py`)**, local `ThreadingHTTPServer` with session-token / `HttpOnly; SameSite=Strict` Cookie auth and 19-event SSE stream, live `flk.npc.gov.cn` statutory lookup with 7-day disk cache, and hand-crafted 17-chapter OOXML `.docx` report generation.
 - **Interactive Architecture Sandbox (Zero API Key)**: Try the **[Live Architecture Sandbox](https://jason-cloud-star4215.github.io/anli-agent/)** (source in [`docs/index.html`](./docs/index.html)) directly in any browser with zero setup to explore the 6-layer dataflow, live PII redaction, dual-track monetary engine, 19 SSE events, and red-team hallucination injection.
 - **Graceful Offline Degradation**: Works out of the box with no API key or internet access by seamlessly falling back to its deterministic rule engine.
 
@@ -205,7 +207,7 @@ git clone https://github.com/Jason-cloud-star4215/anli-agent.git
 cd anli-agent
 
 # 2. Run the verified test suite with zero external dependencies
-python -B -m unittest discover -s tests -q        # 683 tests (674 passed, 9 browser-conditional skip)
+python -B -m unittest discover -s tests -q        # 692 tests (683 passed, 9 browser-conditional skip)
 
 # 3. Run the deterministic CLI demo (offline, no API key required)
 python -m anli.cli demo --no-llm --no-web

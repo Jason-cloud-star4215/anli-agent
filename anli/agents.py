@@ -13,6 +13,7 @@ from typing import Callable
 
 from .redact import redact
 from .events import EventBus
+from .llm import call_chat_json
 from .models import (
     AgentResult,
     CaseProfile,
@@ -116,23 +117,31 @@ class BaseAgent:
         self._task_id = ""
 
     def ask_json(
-        self, system: str, user: str, max_tokens: int = 900, purpose: str = ""
+        self,
+        system: str,
+        user: str,
+        max_tokens: int = 900,
+        purpose: str = "",
+        tier: str = "strong",
     ) -> dict | None:
         """调用大模型并解析 JSON；不可用时返回 None，由调用方退回规则逻辑。
 
         purpose 是这次调用在流程里的环节名；缺省用本智能体的显示名（主张方 / 抗辩方 …），
         供「模型调用环节表」与过程留痕区分每一次调用。
+        tier 默认 strong，供分级模型路由将高难度法律推理与轻规划解耦。
         """
 
         if self.llm is None or not getattr(self.llm, "available", False):
             return None
         failures_before = getattr(self.llm, "failures", 0)
         try:
-            payload = self.llm.chat_json(
+            payload = call_chat_json(
+                self.llm,
                 system,
                 user,
                 max_tokens=max_tokens,
                 purpose=purpose or getattr(self, "display_name", ""),
+                tier=tier,
             )
         except Exception:  # noqa: BLE001
             payload = None

@@ -257,6 +257,32 @@ body.present .header-status { flex-wrap:wrap; }
  body.present .header-status { gap:4px; }
 }
 @media print { #presentBadge { display:none!important; } }
+
+/* 交互物理学微调（借鉴 open-claude-ui 规范）：特调阻尼弹簧曲线 + 滚动边缘 7 档非线性渐隐 + 高分屏细节 */
+:root { --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1); }
+.btn, .workspace-nav button, .scenario-row, .card, .stat { transition: background-color .22s var(--ease-spring), border-color .22s var(--ease-spring), box-shadow .22s var(--ease-spring), color .22s var(--ease-spring), transform .18s var(--ease-snappy); }
+.btn:active:not(:disabled), .workspace-nav button:active:not(:disabled) { transform: scale(0.985); }
+.card { box-shadow: 0 1px 2px rgba(29, 51, 81, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.85); }
+.stat:hover { border-color: #cfd6e0; box-shadow: 0 3px 10px rgba(29, 51, 81, 0.05); }
+@media (min-resolution: 2dppx) {
+  .card, .stat, .scenario-preview { border-width: 0.5px; }
+}
+/* 7 档非线性滚动边缘渐隐（触顶/触底由脚本动态归零） */
+.scroll-fade[data-fade-top="1"][data-fade-bottom="0"] {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,.18) 6px, rgba(0,0,0,.46) 12px, rgba(0,0,0,.74) 18px, rgba(0,0,0,.92) 24px, #000 32px, #000 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,.18) 6px, rgba(0,0,0,.46) 12px, rgba(0,0,0,.74) 18px, rgba(0,0,0,.92) 24px, #000 32px, #000 100%);
+}
+.scroll-fade[data-fade-top="0"][data-fade-bottom="1"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0px, #000 calc(100% - 32px), rgba(0,0,0,.92) calc(100% - 24px), rgba(0,0,0,.74) calc(100% - 18px), rgba(0,0,0,.46) calc(100% - 12px), rgba(0,0,0,.18) calc(100% - 6px), rgba(0,0,0,0) 100%);
+  mask-image: linear-gradient(to bottom, #000 0px, #000 calc(100% - 32px), rgba(0,0,0,.92) calc(100% - 24px), rgba(0,0,0,.74) calc(100% - 18px), rgba(0,0,0,.46) calc(100% - 12px), rgba(0,0,0,.18) calc(100% - 6px), rgba(0,0,0,0) 100%);
+}
+.scroll-fade[data-fade-top="1"][data-fade-bottom="1"] {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,.18) 6px, rgba(0,0,0,.46) 12px, rgba(0,0,0,.74) 18px, rgba(0,0,0,.92) 24px, #000 32px, #000 calc(100% - 32px), rgba(0,0,0,.92) calc(100% - 24px), rgba(0,0,0,.74) calc(100% - 18px), rgba(0,0,0,.46) calc(100% - 12px), rgba(0,0,0,.18) calc(100% - 6px), rgba(0,0,0,0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,.18) 6px, rgba(0,0,0,.46) 12px, rgba(0,0,0,.74) 18px, rgba(0,0,0,.92) 24px, #000 32px, #000 calc(100% - 32px), rgba(0,0,0,.92) calc(100% - 24px), rgba(0,0,0,.74) calc(100% - 18px), rgba(0,0,0,.46) calc(100% - 12px), rgba(0,0,0,.18) calc(100% - 6px), rgba(0,0,0,0) 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .workspace-nav button, .scenario-row, .card, .stat { transition: none !important; transform: none !important; }
+}
 </style>
 </head>
 <body data-result-view="input">
@@ -1356,7 +1382,7 @@ body.present .header-status { flex-wrap:wrap; }
     var timer = setInterval(function () {
       shown = Math.min(text.length, shown + step);
       el.textContent = text.slice(0, shown);
-      log.scrollTop = log.scrollHeight;
+      smartScrollBottom(log);
       if (shown >= text.length) {
         clearInterval(timer);
         el.classList.remove("cursor");
@@ -1401,7 +1427,7 @@ body.present .header-status { flex-wrap:wrap; }
     }
     row.append(seqEl, dotEl, labelEl, bodyEl);
     log.appendChild(row);
-    log.scrollTop = log.scrollHeight;
+    smartScrollBottom(log);
     return row;
   }
 
@@ -2565,7 +2591,7 @@ body.present .header-status { flex-wrap:wrap; }
       var reply = systemReplyFor(data, item);
       if (reply) { log.appendChild(chatMessage("system", reply)); }
     });
-    log.scrollTop = log.scrollHeight;
+    smartScrollBottom(log, true);
   }
 
   function chatMessage(kind, payload) {
@@ -3112,6 +3138,65 @@ body.present .header-status { flex-wrap:wrap; }
   } else if (!params.get("fresh")) {
     restoreLastTask();
   }
+
+  // 流式滚动防抢夺（150ms 用户滚动冷却 + 40px 吸底容差）与 7 档滚动边缘渐隐传感器
+  var smartScrollMeta = new WeakMap();
+  function ensureSmartScroll(el) {
+    if (!el || smartScrollMeta.has(el)) { return smartScrollMeta.get(el); }
+    var meta = { pinned: true, userTouchAt: 0 };
+    smartScrollMeta.set(el, meta);
+    var markUser = function () { meta.userTouchAt = Date.now(); };
+    el.addEventListener("wheel", markUser, { passive: true });
+    el.addEventListener("touchmove", markUser, { passive: true });
+    el.addEventListener("pointerdown", markUser, { passive: true });
+    el.addEventListener("scroll", function () {
+      var dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (dist > 40) {
+        meta.pinned = false;
+      } else if (dist <= 40 && Date.now() - meta.userTouchAt > 150) {
+        meta.pinned = true;
+      }
+      updateScrollFade(el);
+    }, { passive: true });
+    return meta;
+  }
+  function smartScrollBottom(el, force) {
+    if (!el) { return; }
+    var meta = ensureSmartScroll(el);
+    if (force) {
+      meta.pinned = true;
+      el.scrollTop = el.scrollHeight;
+      updateScrollFade(el);
+      return;
+    }
+    if (meta.pinned && Date.now() - meta.userTouchAt > 150) {
+      el.scrollTop = el.scrollHeight;
+    }
+    updateScrollFade(el);
+  }
+  function updateScrollFade(el) {
+    if (!el || !el.classList || !el.classList.contains("scroll-fade")) { return; }
+    var maxScroll = el.scrollHeight - el.clientHeight;
+    if (maxScroll <= 4) {
+      el.setAttribute("data-fade-top", "0");
+      el.setAttribute("data-fade-bottom", "0");
+      return;
+    }
+    el.setAttribute("data-fade-top", el.scrollTop > 4 ? "1" : "0");
+    el.setAttribute("data-fade-bottom", (maxScroll - el.scrollTop) > 4 ? "1" : "0");
+  }
+  function initScrollFades() {
+    var nodes = document.querySelectorAll(".workspace-sidebar, .run-track, .log-panel, .scenario-desc");
+    nodes.forEach(function (el) {
+      el.classList.add("scroll-fade");
+      ensureSmartScroll(el);
+      updateScrollFade(el);
+    });
+    window.addEventListener("resize", function () {
+      nodes.forEach(updateScrollFade);
+    }, { passive: true });
+  }
+  initScrollFades();
 })();
 </script>
 </body>
